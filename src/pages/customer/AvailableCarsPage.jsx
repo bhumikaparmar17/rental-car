@@ -1,0 +1,191 @@
+import { useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
+import { CarFront } from 'lucide-react';
+import { rentalService } from '../../services/rentalService';
+import { useRentalSync } from '../../services/useRentalSync';
+import { VehicleCard } from '../../components/common/VehicleCard';
+import { EmptyState } from '../../components/common/EmptyState';
+import { Button } from '../../components/common/Button';
+import { inputClassName } from '../../components/common/FormField';
+import {
+  PageTransition,
+  StaggerGrid,
+  StaggerItem,
+} from '../../components/common/MotionPrimitives';
+
+export function AvailableCarsPage() {
+  useRentalSync();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const routeLocation = useLocation();
+  const detailBasePath = routeLocation.pathname.startsWith('/customer')
+    ? '/customer/cars'
+    : '/cars';
+
+  const [location, setLocation] = useState(searchParams.get('location') || 'All');
+  const [pickupDate, setPickupDate] = useState(searchParams.get('pickupDate') || '2026-12-14');
+  const [returnDate, setReturnDate] = useState(searchParams.get('returnDate') || '2026-12-21');
+  const [vehicleType, setVehicleType] = useState(searchParams.get('type') || 'All');
+  const [sortBy, setSortBy] = useState(searchParams.get('sortBy') || 'default');
+
+  const vehicles = rentalService.getVehicles({
+    onlyActive: true,
+    location,
+    pickupDate,
+    returnDate,
+    type: vehicleType,
+    sortBy,
+  });
+
+  const handleUpdateSearch = (e) => {
+    e.preventDefault();
+    const params = new URLSearchParams();
+    if (location !== 'All') params.set('location', location);
+    if (pickupDate) params.set('pickupDate', pickupDate);
+    if (returnDate) params.set('returnDate', returnDate);
+    if (vehicleType !== 'All') params.set('type', vehicleType);
+    if (sortBy !== 'default') params.set('sortBy', sortBy);
+    setSearchParams(params);
+  };
+
+  const handleResetFilters = () => {
+    setLocation('All');
+    setVehicleType('All');
+    setSortBy('default');
+    setPickupDate('');
+    setReturnDate('');
+    setSearchParams(new URLSearchParams());
+  };
+
+  const searchQuery = `?pickupDate=${pickupDate}&returnDate=${returnDate}&location=${encodeURIComponent(
+    location === 'All' ? rentalService.LOCATIONS[0] : location
+  )}`;
+
+  return (
+    <PageTransition className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-5">
+      <div>
+        <h1 className="font-display text-2xl sm:text-3xl font-semibold text-obsidian">
+          Available Cars
+        </h1>
+        <p className="text-sm text-slate-muted mt-0.5">
+          Select a vehicle to view weekly rates and proceed to booking.
+        </p>
+      </div>
+
+      {/* Compact search & minimal filters */}
+      <form
+        onSubmit={handleUpdateSearch}
+        className="rounded-xl border border-border-warm bg-surface p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end"
+      >
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium text-slate-muted">Pickup location</label>
+          <select
+            value={location}
+            onChange={(e) => setLocation(e.target.value)}
+            className={inputClassName}
+          >
+            <option value="All">All locations</option>
+            {rentalService.LOCATIONS.map((loc) => (
+              <option key={loc} value={loc}>
+                {loc}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium text-slate-muted">Pickup date</label>
+          <input
+            type="date"
+            value={pickupDate}
+            onChange={(e) => {
+              const nextPickup = e.target.value;
+              setPickupDate(nextPickup);
+              if (returnDate && nextPickup && returnDate < nextPickup) {
+                setReturnDate(nextPickup);
+              }
+            }}
+            className={inputClassName}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium text-slate-muted">Return date</label>
+          <input
+            type="date"
+            value={returnDate}
+            min={pickupDate}
+            onChange={(e) => setReturnDate(e.target.value)}
+            className={inputClassName}
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium text-slate-muted">Vehicle type</label>
+          <select
+            value={vehicleType}
+            onChange={(e) => setVehicleType(e.target.value)}
+            className={inputClassName}
+          >
+            <option value="All">All types</option>
+            <option value="Executive Sedan">Executive Sedan</option>
+            <option value="Sedan">Sedan</option>
+            <option value="SUV">SUV</option>
+            <option value="MPV">MPV</option>
+          </select>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label className="text-xs font-medium text-slate-muted">Sort by</label>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className={inputClassName}
+          >
+            <option value="default">Featured</option>
+            <option value="price-asc">Weekly rate: Low to High</option>
+            <option value="price-desc">Weekly rate: High to Low</option>
+          </select>
+        </div>
+
+        <Button type="submit" variant="primary" className="w-full">
+          Update Search
+        </Button>
+      </form>
+
+      {/* Vehicle List */}
+      {vehicles.length === 0 ? (
+        <EmptyState
+          icon={CarFront}
+          title="No matching vehicles"
+          description="Try selecting a different pickup location or vehicle type."
+          action={
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={handleResetFilters}
+            >
+              Reset Filters
+            </Button>
+          }
+        />
+      ) : (
+        <StaggerGrid
+          immediate
+          key={`${location}-${vehicleType}-${sortBy}-${pickupDate}-${returnDate}`}
+          className="space-y-3"
+        >
+          {vehicles.map((vehicle) => (
+            <StaggerItem key={vehicle.id}>
+              <VehicleCard
+                vehicle={vehicle}
+                layout="horizontal"
+                searchQuery={searchQuery}
+                detailBasePath={detailBasePath}
+              />
+            </StaggerItem>
+          ))}
+        </StaggerGrid>
+      )}
+    </PageTransition>
+  );
+}
