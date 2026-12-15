@@ -165,25 +165,25 @@ export function CustomerBookingDetailPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-muted">
             Weekly Rental Summary
           </h2>
-          <div className="flex justify-between">
-            <span className="text-slate-muted">Pickup</span>
-            <span>
+          <div className="flex justify-between gap-4">
+            <span className="text-slate-muted shrink-0">Pickup</span>
+            <span className="text-right">
               {booking.pickupDate} ({booking.pickupTime}) · {booking.pickupLocation}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-slate-muted">Return</span>
-            <span>
+          <div className="flex justify-between gap-4">
+            <span className="text-slate-muted shrink-0">Return</span>
+            <span className="text-right">
               {booking.returnDate} ({booking.returnTime}) · {booking.returnLocation}
             </span>
           </div>
-          <div className="flex justify-between">
-            <span className="text-slate-muted">Weekly calculation</span>
-            <span>
+          <div className="flex justify-between gap-4">
+            <span className="text-slate-muted shrink-0">Weekly calculation</span>
+            <span className="text-right">
               {booking.weeks} {booking.weeks === 1 ? 'week' : 'weeks'} × ${booking.weeklyRate}/wk
             </span>
           </div>
-          <div className="flex justify-between pt-2 border-t border-border-warm font-semibold text-obsidian">
+          <div className="flex justify-between gap-4 pt-2 border-t border-border-warm font-semibold text-obsidian">
             <span>Total (Demo)</span>
             <span>${booking.totalAmount}</span>
           </div>

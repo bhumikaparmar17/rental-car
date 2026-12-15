@@ -117,7 +117,7 @@ export function AdminBookingDetailPage() {
         title={`Booking ${booking.reference}`}
         description={`Created on ${booking.createdAt} · ${booking.weeks} week(s)`}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <select
               value={statusDraft}
               onChange={(e) => setStatusDraft(e.target.value)}
@@ -197,7 +197,7 @@ export function AdminBookingDetailPage() {
             Assigned Driver
           </h2>
           {canAssign(booking) && (
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {booking.assignedDriver && (
                 <Button size="sm" variant="secondary" onClick={handleUnassign} disabled={busy}>
                   Unassign

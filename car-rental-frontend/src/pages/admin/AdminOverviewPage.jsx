@@ -1,5 +1,12 @@
 import { Link, useNavigate } from 'react-router-dom';
 import {
+  AlertCircle,
+  CalendarCheck2,
+  CarFront,
+  CreditCard,
+  Users,
+} from 'lucide-react';
+import {
   useGetAdminVehiclesQuery,
   useGetBookingsQuery,
   useGetDriversQuery,
@@ -8,6 +15,7 @@ import {
 import { DataState } from '../../components/common/DataState';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
+import { StatCard } from '../../components/common/StatCard';
 import {
   BookingStatus,
   DriverVerificationStatus,
@@ -52,6 +60,10 @@ export function AdminOverviewPage() {
   const statistics = [
     {
       title: 'Fleet and bookings',
+      icon: CarFront,
+      cardClass:
+        'bg-white border-[#E4E7EC] shadow-[0_1px_3px_rgba(16,38,58,0.04)]',
+      dividerClass: 'border-[#ECEFF3]',
       rows: [
         ['Total vehicles', vehicles.length],
         ['Total bookings', allBookings.length],
@@ -63,6 +75,10 @@ export function AdminOverviewPage() {
     },
     {
       title: 'Demo payments',
+      icon: CreditCard,
+      cardClass:
+        'bg-gradient-to-br from-[#FBF8F1] to-[#F5EFE0]/60 border-[#E6DAC0] shadow-[0_1px_3px_rgba(168,135,62,0.06)]',
+      dividerClass: 'border-[#E8DEC5]/80',
       rows: [
         ['Revenue (paid)', `$${paymentTotal('Paid (Demo)').toLocaleString('en-US')}`],
         ['Refunded', `$${paymentTotal('Refunded (Demo)').toLocaleString('en-US')}`],
@@ -75,13 +91,20 @@ export function AdminOverviewPage() {
   ];
 
   const metrics = [
-    { label: 'Active Cars', value: activeCars },
-    { label: 'Upcoming Bookings', value: upcomingBookings },
-    { label: 'Needs Review', value: needsReviewDrivers.length + bookingsAwaitingAction },
+    { label: 'Active Cars', value: activeCars, icon: CarFront, variant: 'white' },
+    { label: 'Upcoming Bookings', value: upcomingBookings, icon: CalendarCheck2, variant: 'cream' },
+    {
+      label: 'Needs Review',
+      value: needsReviewDrivers.length + bookingsAwaitingAction,
+      icon: AlertCircle,
+      variant: 'slate',
+    },
     {
       label: 'Available Drivers',
       value: availableDrivers,
       hint: onlineNotVerified ? `${onlineNotVerified} online, licence not verified` : '',
+      icon: Users,
+      variant: 'navy',
     },
   ];
 
@@ -114,35 +137,47 @@ export function AdminOverviewPage() {
       />
 
       {/* 4 compact equal-height metrics */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {metrics.map((m) => (
-          <div
+          <StatCard
             key={m.label}
-            className="rounded-xl border border-border-warm bg-surface px-4 py-3.5 flex flex-col justify-between h-24"
-          >
-            <span className="text-xs font-medium text-slate-muted">{m.label}</span>
-            <span className="text-2xl font-semibold text-navy">
-              {m.value}
-              {m.hint && <span className="ml-2 text-xs font-normal text-amber-800">{m.hint}</span>}
-            </span>
-          </div>
+            label={m.label}
+            value={m.value}
+            hint={m.hint}
+            icon={m.icon}
+            variant={m.variant}
+          />
         ))}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
-        {statistics.map((group) => (
-          <div key={group.title} className="rounded-xl border border-border-warm bg-surface p-4">
-            <h2 className="text-base font-semibold text-navy mb-2">{group.title}</h2>
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
-              {group.rows.map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-2">
-                  <dt className="text-slate-muted">{label}</dt>
-                  <dd className="font-semibold text-navy">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        ))}
+        {statistics.map((group) => {
+          const GroupIcon = group.icon;
+          return (
+            <div
+              key={group.title}
+              className={`rounded-2xl border p-5 transition-shadow duration-200 hover:shadow-[0_6px_18px_rgba(16,38,58,0.06)] ${group.cardClass}`}
+            >
+              <div className={`flex items-center gap-2.5 pb-3 mb-3 border-b ${group.dividerClass}`}>
+                <span
+                  className="w-7 h-7 rounded-lg bg-[#FAF6EC] border border-[#E6DAC0] text-[#A8873E] flex items-center justify-center shrink-0"
+                  aria-hidden="true"
+                >
+                  <GroupIcon className="w-3.5 h-3.5" strokeWidth={1.9} />
+                </span>
+                <h2 className="text-base font-semibold text-[#10263A]">{group.title}</h2>
+              </div>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 text-sm">
+                {group.rows.map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-2 py-0.5">
+                    <dt className="text-[#526273]">{label}</dt>
+                    <dd className="font-semibold text-[#10263A] tabular-nums">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          );
+        })}
       </div>
 
       {/* Recent Bookings */}
@@ -169,15 +204,15 @@ export function AdminOverviewPage() {
               Review in Drivers →
             </Link>
           </div>
-          <div className="rounded-xl border border-border-warm bg-surface divide-y divide-border-warm">
+          <div className="rounded-2xl border border-[#E4E7EC] bg-white shadow-[0_1px_3px_rgba(16,38,58,0.04)] divide-y divide-[#ECEFF3] overflow-hidden">
             {needsReviewDrivers.map((d) => (
               <div
                 key={d.id}
-                className="px-4 py-3 flex items-center justify-between gap-3 text-sm"
+                className="px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-sm hover:bg-[#FAF8F4] transition-colors"
               >
                 <div>
-                  <span className="font-semibold text-navy">{d.name}</span>
-                  <span className="text-xs text-slate-muted ml-2">
+                  <span className="font-semibold text-[#10263A]">{d.name}</span>
+                  <span className="text-xs text-[#526273] ml-2">
                     Licence: {d.licenceNumber || 'Not provided'}
                   </span>
                 </div>

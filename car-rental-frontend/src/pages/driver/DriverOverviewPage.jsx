@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { Activity, CalendarClock, ShieldCheck } from 'lucide-react';
 import {
   useGetDriverAssignmentsQuery,
   useGetDriverProfileQuery,
@@ -12,6 +13,7 @@ import {
 import { VehicleSummary } from '../../components/common/VehicleSummary';
 import { Button } from '../../components/common/Button';
 import { PageTransition } from '../../components/common/MotionPrimitives';
+import { StatCard } from '../../components/common/StatCard';
 
 export function DriverOverviewPage() {
   const profileQuery = useGetDriverProfileQuery();
@@ -30,26 +32,34 @@ export function DriverOverviewPage() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-        <div className="rounded-xl border border-border-warm bg-surface p-4 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-muted">Verification Status</p>
-            <p className="text-sm font-semibold text-navy mt-1">Driving Licence</p>
-          </div>
-          <DriverVerificationStatus status={profile.verificationStatus} />
-        </div>
+        <StatCard
+          label="Verification Status"
+          title="Driving Licence"
+          icon={ShieldCheck}
+          variant="cream"
+          badge={<DriverVerificationStatus status={profile.verificationStatus} />}
+        />
 
-        <div className="rounded-xl border border-border-warm bg-surface p-4 flex items-center justify-between">
-          <div>
-            <p className="text-xs font-medium text-slate-muted">Availability</p>
-            <p className="text-sm font-semibold text-navy mt-1">Assignment Readiness</p>
-          </div>
-          <StatusBadge status={profile.effectiveAvailability} />
-        </div>
+        <StatCard
+          label="Availability"
+          title="Assignment Readiness"
+          icon={Activity}
+          variant="white"
+          badge={<StatusBadge status={profile.effectiveAvailability} />}
+        />
       </div>
 
-      <div className="rounded-xl border border-border-warm bg-surface p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-navy">Next Assigned Rental</h2>
+      <div className="rounded-2xl border border-[#E4E7EC] bg-white shadow-[0_1px_3px_rgba(16,38,58,0.04)] p-5 sm:p-6 space-y-4 transition-shadow duration-200 hover:shadow-[0_6px_18px_rgba(16,38,58,0.06)]">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <span
+              className="w-7 h-7 rounded-lg bg-[#FAF6EC] border border-[#E6DAC0] text-[#A8873E] flex items-center justify-center shrink-0"
+              aria-hidden="true"
+            >
+              <CalendarClock className="w-3.5 h-3.5" strokeWidth={1.9} />
+            </span>
+            <h2 className="text-base font-semibold text-[#10263A]">Next Assigned Rental</h2>
+          </div>
           <Link to="/driver/rentals">
             <Button size="sm" variant="secondary">
               View Details
@@ -58,27 +68,27 @@ export function DriverOverviewPage() {
         </div>
 
         {nextRental ? (
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <VehicleSummary vehicle={nextRental.vehicle} showRate={false} />
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs bg-surface-warm p-3 rounded-lg border border-border-warm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs bg-[#F7F9FB] p-3.5 rounded-xl border border-[#DCE3EA]">
               <div>
-                <span className="text-slate-muted block">Booking Ref</span>
-                <span className="font-semibold text-navy">{nextRental.reference}</span>
+                <span className="text-[#526273] block mb-0.5">Booking Ref</span>
+                <span className="font-semibold text-[#10263A]">{nextRental.reference}</span>
               </div>
               <div>
-                <span className="text-slate-muted block">Dates</span>
-                <span className="font-medium text-charcoal">
+                <span className="text-[#526273] block mb-0.5">Dates</span>
+                <span className="font-medium text-[#10263A]">
                   {nextRental.pickupDate} – {nextRental.returnDate}
                 </span>
               </div>
               <div>
-                <span className="text-slate-muted block">Pickup Location</span>
-                <span className="font-medium text-charcoal">{nextRental.pickupLocation}</span>
+                <span className="text-[#526273] block mb-0.5">Pickup Location</span>
+                <span className="font-medium text-[#10263A]">{nextRental.pickupLocation}</span>
               </div>
             </div>
           </div>
         ) : (
-          <p className="text-sm text-slate-muted">
+          <p className="text-sm text-[#526273]">
             No upcoming or active rentals are currently assigned to you.
           </p>
         )}

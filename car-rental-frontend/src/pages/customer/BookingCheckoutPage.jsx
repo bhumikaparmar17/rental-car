@@ -132,22 +132,22 @@ function CheckoutForm({ vehicle, locations }) {
           </div>
 
           <div className="rounded-lg bg-surface-warm border border-border-warm p-4 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-muted">Vehicle</span>
-              <span className="font-medium text-navy">{vehicle.name}</span>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-muted shrink-0">Vehicle</span>
+              <span className="font-medium text-navy text-right">{vehicle.name}</span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-muted">Dates</span>
-              <span>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-muted shrink-0">Dates</span>
+              <span className="text-right">
                 {confirmedBooking.pickupDate} to {confirmedBooking.returnDate}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-muted">Total</span>
-              <span className="font-semibold text-navy">${confirmedBooking.totalAmount}</span>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-muted shrink-0">Total</span>
+              <span className="font-semibold text-navy text-right">${confirmedBooking.totalAmount}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-slate-muted">Payment Status</span>
+            <div className="flex justify-between items-center gap-4">
+              <span className="text-slate-muted shrink-0">Payment Status</span>
               <PaymentStatusBadge status={confirmedBooking.paymentStatus} />
             </div>
           </div>
@@ -342,29 +342,29 @@ function CheckoutForm({ vehicle, locations }) {
           <VehicleSummary vehicle={vehicle} />
 
           <div className="border-t border-border-warm pt-3 space-y-2 text-sm">
-            <div className="flex justify-between">
-              <span className="text-slate-muted">Pickup</span>
-              <span>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-muted shrink-0">Pickup</span>
+              <span className="text-right">
                 {pickupDate} · {pickupTime}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-muted">Return</span>
-              <span>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-muted shrink-0">Return</span>
+              <span className="text-right">
                 {returnDate} · {returnTime}
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-muted">Rental duration</span>
-              <span>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-muted shrink-0">Rental duration</span>
+              <span className="text-right">
                 {quote.rentalDays} days ({quote.weeks} {quote.weeks === 1 ? 'week' : 'weeks'})
               </span>
             </div>
-            <div className="flex justify-between">
-              <span className="text-slate-muted">Weekly rate</span>
-              <span>${quote.weeklyRate} / week</span>
+            <div className="flex justify-between gap-4">
+              <span className="text-slate-muted shrink-0">Weekly rate</span>
+              <span className="text-right">${quote.weeklyRate} / week</span>
             </div>
-            <div className="flex justify-between pt-2 border-t border-border-warm text-base font-semibold text-navy">
+            <div className="flex justify-between gap-4 pt-2 border-t border-border-warm text-base font-semibold text-navy">
               <span>Total (Demo)</span>
               <span>${quote.total}</span>
             </div>

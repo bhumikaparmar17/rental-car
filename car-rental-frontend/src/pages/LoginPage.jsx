@@ -87,7 +87,7 @@ export function LoginPage({ initialMode = 'login' }) {
   };
 
   return (
-    <div className="relative min-h-screen bg-obsidian flex items-center justify-center overflow-hidden px-4 py-6">
+    <div className="relative min-h-screen bg-obsidian flex items-center justify-center overflow-hidden px-4 pt-16 pb-8 sm:py-6">
       {/* Back to Landing Page */}
       <Link
         to="/"

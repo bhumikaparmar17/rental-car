@@ -133,7 +133,7 @@ export function HomePage() {
     <PageTransition>
       {/* TOP CURTAIN PARALLAX: Fixed/Sticky Hero underneath, Content scrolls smoothly over it */}
       <div className="relative">
-        <section className="sticky top-[68px] z-0 min-h-[calc(100vh-68px)] flex items-center bg-obsidian text-ivory border-b border-white/10">
+        <section className="lg:sticky lg:top-[68px] z-0 min-h-[calc(100vh-68px)] flex items-center bg-obsidian text-ivory border-b border-white/10">
           <div className="max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-10 sm:py-12">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
               <motion.div
@@ -254,7 +254,7 @@ export function HomePage() {
         <div className="relative z-10 bg-ivory shadow-[0_-18px_40px_rgba(15,34,54,0.22)]">
           {/* Section 2: 10-Card Large Horizontal Right-Swiper */}
           <section className="max-w-[1440px] mx-auto px-4 sm:px-6 py-12">
-            <ScrollReveal className="flex items-center justify-between gap-4 mb-6">
+            <ScrollReveal className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-6">
               <div>
                 <h2 className="font-display text-2xl sm:text-3xl font-semibold text-obsidian">
                   Available for your next trip

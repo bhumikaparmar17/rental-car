@@ -118,7 +118,7 @@ export function DriverRentalsPage() {
           ref={detailsRef}
           className="rounded-xl border border-border-warm bg-surface p-5 space-y-4 scroll-mt-4"
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border-warm pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border-warm pb-3">
             <h2 className="text-base font-semibold text-navy">
               Rental Details — {selected.reference}
             </h2>

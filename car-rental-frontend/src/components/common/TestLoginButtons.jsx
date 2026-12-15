@@ -1,6 +1,7 @@
 // Fills the login form with the demo account of the selected role. It does not sign in.
 // The button appears only if the backend has demo login enabled.
 import { useEffect, useRef, useState } from 'react';
+import { KeyRound } from 'lucide-react';
 import { useGetDemoCredentialsMutation, useGetDemoLoginStatusQuery } from '../../services/api';
 import { Button } from './Button';
 
@@ -35,12 +36,13 @@ export function DemoLoginButton({ role, disabled, onFill }) {
     <div className="space-y-2">
       <Button
         variant="secondary"
-        className="w-full"
+        className="w-full !text-red-600 hover:!text-red-700 !bg-gradient-to-r !from-red-50/90 !via-white !to-red-50/90 hover:!from-red-100/75 hover:!to-red-50 !border-red-200 hover:!border-red-300 font-semibold shadow-sm hover:shadow-[0_4px_12px_rgba(220,38,38,0.12)]"
         loading={loading}
         disabled={disabled}
         onClick={fill}
       >
-        Demo Login
+        <KeyRound className="w-3.5 h-3.5" />
+        <span>Demo Login</span>
       </Button>
       {error && (
         <div

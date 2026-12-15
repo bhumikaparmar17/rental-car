@@ -176,7 +176,7 @@ export function PanelNavbar({ role, onOpenSidebar }) {
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 exit={{ opacity: 0, y: 6, scale: 0.98 }}
                 transition={{ duration: 0.16, ease: LUXURY_EASE }}
-                className="absolute right-0 mt-2 w-72 rounded-xl border border-border-warm bg-surface shadow-xl overflow-hidden z-50"
+                className="fixed sm:absolute right-3 sm:right-0 top-[68px] sm:top-auto sm:mt-2 w-[calc(100vw-1.5rem)] sm:w-72 rounded-xl border border-border-warm bg-surface shadow-xl overflow-hidden z-50"
               >
                 <div className="px-3.5 py-2.5 border-b border-border-warm bg-surface-warm flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-obsidian">Notifications</span>

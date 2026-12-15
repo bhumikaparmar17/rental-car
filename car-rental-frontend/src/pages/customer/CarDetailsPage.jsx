@@ -100,13 +100,13 @@ export function CarDetailsPage() {
             />
           </div>
           {gallery.length > 1 && (
-            <div className="flex gap-2.5">
+            <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar">
               {gallery.map((img, idx) => (
                 <button
                   key={idx}
                   type="button"
                   onClick={() => setActiveImgIdx(idx)}
-                  className={`w-24 h-16 rounded-lg border overflow-hidden cursor-pointer transition-all ${
+                  className={`w-24 h-16 shrink-0 rounded-lg border overflow-hidden cursor-pointer transition-all ${
                     idx === activeImgIdx
                       ? 'border-gold ring-2 ring-gold/30'
                       : 'border-border-warm opacity-75 hover:opacity-100'
