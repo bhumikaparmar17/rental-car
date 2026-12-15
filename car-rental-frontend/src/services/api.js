@@ -5,6 +5,7 @@
 import { createAction } from '@reduxjs/toolkit';
 import { createApi, fetchBaseQuery } from '@reduxjs/toolkit/query/react';
 import { withImage, withVehicleImage } from '../utils/vehicleImage';
+import { clearAuthToken, getAuthToken } from './authToken';
 
 const BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
 
@@ -18,10 +19,17 @@ const FALLBACK_MESSAGES = {
   429: 'Too many attempts. Please wait and try again.',
 };
 
-// The server no longer accepts the cookie
+// Session token is kept in localStorage and sent via Authorization: Bearer
 export const sessionExpired = createAction('auth/sessionExpired');
 
-const send = fetchBaseQuery({ baseUrl: BASE_URL, credentials: 'include' });
+const send = fetchBaseQuery({
+  baseUrl: BASE_URL,
+  prepareHeaders: (headers) => {
+    const token = getAuthToken();
+    if (token) headers.set('authorization', `Bearer ${token}`);
+    return headers;
+  },
+});
 
 async function baseQuery(args, context, extraOptions) {
   if (!BASE_URL) return { error: { status: 0, message: 'The server address is not configured.' } };
@@ -45,7 +53,10 @@ async function baseQuery(args, context, extraOptions) {
 
   // A failed sign-in is also a 401, but it does not end an existing session
   const path = typeof args === 'string' ? args : args.url;
-  if (status === 401 && path !== '/auth/login') context.dispatch(sessionExpired());
+  if (status === 401 && path !== '/auth/login') {
+    clearAuthToken();
+    context.dispatch(sessionExpired());
+  }
 
   // Server errors are never shown as they are, except 503, whose message says what is not set up
   const message =
