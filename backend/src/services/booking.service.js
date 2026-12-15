@@ -69,7 +69,7 @@ export async function withVehicleLock(vehicleId, work) {
   try {
     return await prisma.$transaction(
       async (tx) => {
-        const rows = await tx.$queryRaw`SELECT id FROM Vehicle WHERE id = ${vehicleId} FOR UPDATE`;
+        const rows = await tx.$queryRaw`SELECT id FROM vehicle WHERE id = ${vehicleId} FOR UPDATE`;
         if (!rows.length) throw new ApiError(404, 'Vehicle not found');
         return work(tx);
       },

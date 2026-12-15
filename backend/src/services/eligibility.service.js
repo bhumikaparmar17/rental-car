@@ -14,7 +14,7 @@ export const CANDIDATE_SELECT = {
 // Serialises everything that decides whether this driver is free.
 // Always taken after the vehicle lock, never before it, so requests cannot deadlock.
 export async function lockDriver(tx, driverId) {
-  const rows = await tx.$queryRaw`SELECT id FROM DriverProfile WHERE id = ${driverId} FOR UPDATE`;
+  const rows = await tx.$queryRaw`SELECT id FROM driverprofile WHERE id = ${driverId} FOR UPDATE`;
   return rows.length > 0;
 }
 

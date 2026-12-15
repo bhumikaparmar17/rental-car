@@ -144,7 +144,7 @@ const readResponse = async (id) =>
 function withGallery(vehicleId, work) {
   return prisma.$transaction(
     async (tx) => {
-      const rows = await tx.$queryRaw`SELECT id FROM Vehicle WHERE id = ${vehicleId} FOR UPDATE`;
+      const rows = await tx.$queryRaw`SELECT id FROM vehicle WHERE id = ${vehicleId} FOR UPDATE`;
       if (!rows.length) throw notFound();
       const images = await tx.vehicleImage.findMany({
         where: { vehicleId },

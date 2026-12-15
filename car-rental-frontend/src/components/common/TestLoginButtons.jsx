@@ -1,13 +1,33 @@
 // Fills the login form with the demo account of the selected role. It does not sign in.
-// The button appears only if the backend has demo login enabled.
+// Two ways to get the account:
+// - Development: the button appears only if the backend has demo login enabled, and the
+//   backend hands out the credentials.
+// - Public demo site: when the build has VITE_PUBLIC_DEMO=true, the accounts come from the
+//   build itself and the backend is not asked. Those passwords are visible to every visitor.
 import { useEffect, useRef, useState } from 'react';
 import { KeyRound } from 'lucide-react';
 import { useGetDemoCredentialsMutation, useGetDemoLoginStatusQuery } from '../../services/api';
 import { Button } from './Button';
 
+const PUBLIC_DEMO = import.meta.env.VITE_PUBLIC_DEMO === 'true';
+// Written so that a normal build leaves these accounts out of the bundle completely
+const PUBLIC_ACCOUNTS = PUBLIC_DEMO
+  ? {
+      admin: { email: 'test.admin@crowndrive.test', password: import.meta.env.VITE_DEMO_ADMIN_PASSWORD },
+      driver: { email: 'test.driver@crowndrive.test', password: import.meta.env.VITE_DEMO_DRIVER_PASSWORD },
+      customer: {
+        email: 'test.customer@crowndrive.test',
+        password: import.meta.env.VITE_DEMO_CUSTOMER_PASSWORD,
+      },
+    }
+  : {};
+
 // role is null when there is nothing to fill (the register form)
 export function DemoLoginButton({ role, disabled, onFill }) {
-  const enabled = useGetDemoLoginStatusQuery().data?.enabled === true;
+  const backendEnabled =
+    useGetDemoLoginStatusQuery(undefined, { skip: PUBLIC_DEMO }).data?.enabled === true;
+  const publicAccount = PUBLIC_ACCOUNTS[role];
+  const enabled = PUBLIC_DEMO ? Boolean(publicAccount?.password) : backendEnabled;
   const [getCredentials] = useGetDemoCredentialsMutation();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -19,6 +39,10 @@ export function DemoLoginButton({ role, disabled, onFill }) {
   if (!enabled || !role) return null;
 
   const fill = async () => {
+    if (PUBLIC_DEMO) {
+      onFill(publicAccount);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
