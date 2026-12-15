@@ -1,8 +1,17 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2 } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import { useSelector } from 'react-redux';
+import {
+  useCreateBookingMutation,
+  useGetLocationsQuery,
+  useGetVehicleQuery,
+} from '../../services/api';
+import { selectProfile, selectSession } from '../../services/authSlice';
+import { recordOf } from '../../utils/queryState';
+import { calculateWeeklyQuote } from '../../utils/quote';
+import { DataState } from '../../components/common/DataState';
+import { localDate } from '../../utils/dates';
 import { useToast } from '../../app/ToastContext';
 import { VehicleSummary } from '../../components/common/VehicleSummary';
 import { PaymentStatusBadge } from '../../components/common/StatusBadge';
@@ -12,33 +21,11 @@ import { EmptyState } from '../../components/common/EmptyState';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function BookingCheckoutPage() {
-  useRentalSync();
   const { carId } = useParams();
-  const [searchParams] = useSearchParams();
   const location = useLocation();
-  const { showToast } = useToast();
-  const session = rentalService.getAuthSession();
-
-  const vehicle = rentalService.getVehicleById(carId);
-  const customer = rentalService.getCurrentCustomer();
-
-  const [fullName, setFullName] = useState(customer?.name || '');
-  const [email, setEmail] = useState(customer?.email || '');
-  const [phone, setPhone] = useState(customer?.phone || '');
-  const [pickupLocation, setPickupLocation] = useState(
-    searchParams.get('location') || vehicle?.location || rentalService.LOCATIONS[0]
-  );
-  const [returnLocation, setReturnLocation] = useState(
-    searchParams.get('location') || vehicle?.location || rentalService.LOCATIONS[0]
-  );
-  const [pickupDate, setPickupDate] = useState(searchParams.get('pickupDate') || '2026-12-14');
-  const [pickupTime, setPickupTime] = useState('09:00');
-  const [returnDate, setReturnDate] = useState(searchParams.get('returnDate') || '2026-12-21');
-  const [returnTime, setReturnTime] = useState('09:00');
-  const [paymentMethod, setPaymentMethod] = useState('Demo Card •••• 4242');
-  const [paymentOutcome, setPaymentOutcome] = useState('success');
-  const [confirmedBooking, setConfirmedBooking] = useState(null);
-  const [bookingError, setBookingError] = useState('');
+  const vehicleQuery = useGetVehicleQuery(carId);
+  const locationQuery = useGetLocationsQuery();
+  const session = useSelector(selectSession);
 
   if (session.role !== 'customer') {
     return (
@@ -50,6 +37,8 @@ export function BookingCheckoutPage() {
     );
   }
 
+  const vehicle = recordOf(vehicleQuery);
+  if (vehicle === undefined) return <DataState query={vehicleQuery} />;
   if (!vehicle) {
     return (
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8">
@@ -64,27 +53,59 @@ export function BookingCheckoutPage() {
       </div>
     );
   }
+  if (!locationQuery.data) return <DataState query={locationQuery} />;
 
-  const quote = rentalService.calculateWeeklyQuote(pickupDate, returnDate, vehicle.weeklyRate);
+  return <CheckoutForm key={vehicle.id} vehicle={vehicle} locations={locationQuery.data} />;
+}
 
-  const handleSubmit = (e) => {
+function CheckoutForm({ vehicle, locations }) {
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const { showToast } = useToast();
+  const startLocation =
+    [searchParams.get('location'), vehicle.location].find((name) =>
+      locations.some((item) => item.name === name)
+    ) || locations[0]?.name || '';
+
+  const customer = useSelector(selectProfile);
+
+  const [fullName, setFullName] = useState(customer?.name || '');
+  const [email, setEmail] = useState(customer?.email || '');
+  const [phone, setPhone] = useState(customer?.phone || '');
+  const [pickupLocation, setPickupLocation] = useState(startLocation);
+  const [returnLocation, setReturnLocation] = useState(startLocation);
+  const [pickupDate, setPickupDate] = useState(searchParams.get('pickupDate') || localDate(1));
+  const [pickupTime, setPickupTime] = useState('09:00');
+  const [returnDate, setReturnDate] = useState(searchParams.get('returnDate') || localDate(8));
+  const [returnTime, setReturnTime] = useState('09:00');
+  const [paymentMethod, setPaymentMethod] = useState('Demo Card •••• 4242');
+  const [paymentOutcome, setPaymentOutcome] = useState('success');
+  const [confirmedBooking, setConfirmedBooking] = useState(null);
+  const [bookingError, setBookingError] = useState('');
+  const [createBooking, { isLoading: submitting }] = useCreateBookingMutation();
+
+  const quote = calculateWeeklyQuote(pickupDate, returnDate, vehicle.weeklyRate);
+
+  const locationId = (name) => locations.find((item) => item.name === name)?.id;
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setBookingError('');
     try {
-      const booking = rentalService.createBooking({
+      const booking = await createBooking({
         vehicleId: vehicle.id,
         fullName,
         email,
         phone,
-        pickupLocation,
-        returnLocation,
+        pickupLocationId: locationId(pickupLocation),
+        returnLocationId: locationId(returnLocation),
         pickupDate,
         pickupTime,
         returnDate,
         returnTime,
         paymentMethod,
         paymentOutcome,
-      });
+      }).unwrap();
       setConfirmedBooking(booking);
       showToast(`Demo booking ${booking.reference} created.`, 'success');
     } catch (err) {
@@ -105,7 +126,7 @@ export function BookingCheckoutPage() {
                 Demo Booking Submitted — {confirmedBooking.reference}
               </h1>
               <p className="text-xs text-slate-muted">
-                This is a simulated UI booking. No real payment was collected.
+                Demo payment only. No real payment was collected.
               </p>
             </div>
           </div>
@@ -211,9 +232,9 @@ export function BookingCheckoutPage() {
                   onChange={(e) => setPickupLocation(e.target.value)}
                   className={inputClassName}
                 >
-                  {rentalService.LOCATIONS.map((loc) => (
-                    <option key={loc} value={loc}>
-                      {loc}
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.name}>
+                      {loc.name}
                     </option>
                   ))}
                 </select>
@@ -225,9 +246,9 @@ export function BookingCheckoutPage() {
                   onChange={(e) => setReturnLocation(e.target.value)}
                   className={inputClassName}
                 >
-                  {rentalService.LOCATIONS.map((loc) => (
-                    <option key={loc} value={loc}>
-                      {loc}
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.name}>
+                      {loc.name}
                     </option>
                   ))}
                 </select>
@@ -237,6 +258,7 @@ export function BookingCheckoutPage() {
                 <input
                   type="date"
                   value={pickupDate}
+                  min={localDate()}
                   onChange={(e) => setPickupDate(e.target.value)}
                   className={inputClassName}
                   required
@@ -280,7 +302,7 @@ export function BookingCheckoutPage() {
             <div className="flex items-center justify-between">
               <h2 className="text-base font-semibold text-navy">Demo Payment</h2>
               <span className="text-xs px-2 py-0.5 rounded bg-gold-soft text-gold-dark font-medium">
-                Simulated UI Only
+                Simulated Payment
               </span>
             </div>
 
@@ -308,7 +330,7 @@ export function BookingCheckoutPage() {
               </FormField>
             </div>
 
-            <Button type="submit" variant="gold" size="lg" className="w-full sm:w-auto">
+            <Button type="submit" variant="gold" size="lg" loading={submitting} className="w-full sm:w-auto">
               Confirm Demo Booking
             </Button>
           </div>
@@ -349,7 +371,7 @@ export function BookingCheckoutPage() {
           </div>
 
           <p className="text-xs text-slate-muted bg-surface-warm p-2.5 rounded-lg border border-border-warm">
-            Illustrative weekly pricing rule: ceil(days / 7) × weekly rate. A company-verified driver is assigned after booking review.
+            Weekly pricing rule: ceil(days / 7) × weekly rate; the final amount is confirmed by the server. A company-verified driver is assigned after booking review.
           </p>
         </aside>
       </form>

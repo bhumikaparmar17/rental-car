@@ -21,6 +21,7 @@ import { AdminBookingDetailPage } from '../pages/admin/AdminBookingDetailPage';
 import { AdminCarsPage } from '../pages/admin/AdminCarsPage';
 import { AdminDriversPage } from '../pages/admin/AdminDriversPage';
 import { AdminPaymentsPage } from '../pages/admin/AdminPaymentsPage';
+import { AdminLocationsPage } from '../pages/admin/AdminLocationsPage';
 
 import { DriverOverviewPage } from '../pages/driver/DriverOverviewPage';
 import { DriverLicencePage } from '../pages/driver/DriverLicencePage';
@@ -63,6 +64,7 @@ export function AppRoutes() {
         <Route path="bookings" element={<AdminBookingsPage />} />
         <Route path="bookings/:id" element={<AdminBookingDetailPage />} />
         <Route path="cars" element={<AdminCarsPage />} />
+        <Route path="locations" element={<AdminLocationsPage />} />
         <Route path="drivers" element={<AdminDriversPage />} />
         <Route path="payments" element={<AdminPaymentsPage />} />
         <Route path="profile" element={<RoleProfilePage role="admin" />} />

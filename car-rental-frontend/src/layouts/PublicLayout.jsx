@@ -3,8 +3,8 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Menu, X, ShieldCheck } from 'lucide-react';
 import { LUXURY_EASE } from '../components/common/MotionPrimitives';
-import { rentalService } from '../services/rentalService';
-import { useRentalSync } from '../services/useRentalSync';
+import { useSelector } from 'react-redux';
+import { selectSession } from '../services/authSlice';
 
 const PUBLIC_NAV = [
   { to: '/', label: 'Home', end: true },
@@ -13,10 +13,9 @@ const PUBLIC_NAV = [
 ];
 
 export function PublicLayout() {
-  useRentalSync();
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
-  const session = rentalService.getAuthSession();
+  const session = useSelector(selectSession);
   const isCustomerSignedIn = session.role === 'customer';
 
   return (
@@ -121,7 +120,7 @@ export function PublicLayout() {
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-ivory/90">
             <ShieldCheck className="w-4 h-4 text-gold" />
-            <span>CrownDrive Weekly Rentals · UI-Only Demo Environment</span>
+            <span>CrownDrive Weekly Rentals · Demo payments only</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <span>concierge@crowndrive.demo</span>

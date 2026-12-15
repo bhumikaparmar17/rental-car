@@ -11,8 +11,12 @@ import {
   MapPin,
   Clock,
 } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetLocationsQuery,
+  useGetVehiclesQuery,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
+import { localDate } from '../../utils/dates';
 import { VehicleCard } from '../../components/common/VehicleCard';
 import { Button } from '../../components/common/Button';
 import { inputClassName } from '../../components/common/FormField';
@@ -69,16 +73,18 @@ const STANDARDS = [
 ];
 
 export function HomePage() {
-  useRentalSync();
   const navigate = useNavigate();
   const swiperRef = useRef(null);
 
-  const [pickupLocation, setPickupLocation] = useState(rentalService.LOCATIONS[0]);
-  const [pickupDate, setPickupDate] = useState('2026-12-14');
-  const [returnDate, setReturnDate] = useState('2026-12-21');
+  const locations = useGetLocationsQuery().data || [];
+  const [chosenLocation, setPickupLocation] = useState('');
+  const pickupLocation = chosenLocation || locations[0]?.name || '';
+  const [pickupDate, setPickupDate] = useState(() => localDate(1));
+  const [returnDate, setReturnDate] = useState(() => localDate(8));
   const [swiperPaused, setSwiperPaused] = useState(false);
 
-  const fleetVehicles = rentalService.getVehicles({ onlyActive: true }).slice(0, 10);
+  const fleet = useGetVehiclesQuery();
+  const fleetVehicles = (fleet.data || []).slice(0, 10);
   const loopedVehicles =
     fleetVehicles.length > 0 ? [...fleetVehicles, ...fleetVehicles] : [];
 
@@ -208,9 +214,9 @@ export function HomePage() {
                   onChange={(e) => setPickupLocation(e.target.value)}
                   className={inputClassName}
                 >
-                  {rentalService.LOCATIONS.map((loc) => (
-                    <option key={loc} value={loc}>
-                      {loc}
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.name}>
+                      {loc.name}
                     </option>
                   ))}
                 </select>
@@ -220,6 +226,7 @@ export function HomePage() {
                 <input
                   type="date"
                   value={pickupDate}
+                  min={localDate()}
                   onChange={(e) => setPickupDate(e.target.value)}
                   className={inputClassName}
                   required
@@ -282,6 +289,11 @@ export function HomePage() {
                 </Link>
               </div>
             </ScrollReveal>
+
+            {!fleet.data && <DataState query={fleet} />}
+            {fleet.data && fleetVehicles.length === 0 && (
+              <p className="text-sm text-slate-muted">No vehicles are listed yet.</p>
+            )}
 
             <div
               ref={swiperRef}

@@ -2,14 +2,29 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Bell, Menu } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
+import {
+  useGetBookingsQuery,
+  useGetCustomerBookingsQuery,
+  useGetDriverAssignmentsQuery,
+  useGetDriverProfileQuery,
+  useGetDriversQuery,
+} from '../../services/api';
 import { ProfileMenu } from './ProfileMenu';
 import { LUXURY_EASE } from './MotionPrimitives';
 
-function getNotificationsForRole(role) {
+// A failed load only leaves the list empty; the screens report errors themselves
+function useNotifications(role) {
+  const customerBookings = useGetCustomerBookingsQuery(undefined, { skip: role !== 'customer' }).data;
+  const profile = useGetDriverProfileQuery(undefined, { skip: role !== 'driver' }).data;
+  const assignments = useGetDriverAssignmentsQuery(undefined, { skip: role !== 'driver' }).data;
+  const adminBookings = useGetBookingsQuery({}, { skip: role !== 'admin' }).data;
+  const reviewDrivers = useGetDriversQuery(
+    { verificationStatus: 'Pending Review' },
+    { skip: role !== 'admin' }
+  ).data;
+
   if (role === 'customer') {
-    const bookings = rentalService.getCustomerBookings();
-    return bookings
+    return (customerBookings || [])
       .filter((b) => b.status === 'Pending' || b.status === 'Confirmed' || b.status === 'Active')
       .slice(0, 4)
       .map((b) => ({
@@ -23,8 +38,7 @@ function getNotificationsForRole(role) {
   }
 
   if (role === 'driver') {
-    const profile = rentalService.getDriverProfile();
-    const assignments = rentalService.getDriverAssignments();
+    if (!profile || !assignments) return [];
     const items = assignments.slice(0, 3).map((b) => ({
       id: b.id,
       title: `Assigned: ${b.reference}`,
@@ -43,9 +57,8 @@ function getNotificationsForRole(role) {
   }
 
   // Admin
-  const pendingBookings = rentalService
-    .getBookings()
-    .filter((b) => b.status === 'Pending' || !b.assignedDriverId)
+  const pendingBookings = (adminBookings || [])
+    .filter((b) => b.status === 'Pending' || (b.status === 'Confirmed' && !b.assignedDriverId))
     .slice(0, 3)
     .map((b) => ({
       id: b.id,
@@ -56,8 +69,7 @@ function getNotificationsForRole(role) {
       to: `/admin/bookings/${b.id}`,
     }));
 
-  const pendingDrivers = rentalService
-    .getDrivers({ verificationStatus: 'Pending Review' })
+  const pendingDrivers = (reviewDrivers || [])
     .slice(0, 2)
     .map((d) => ({
       id: d.id,
@@ -84,7 +96,7 @@ export function PanelNavbar({ role, onOpenSidebar }) {
     }
   });
 
-  const notifications = getNotificationsForRole(role);
+  const notifications = useNotifications(role);
   const unreadCount = notifications.filter((n) => !readIds.includes(n.id)).length;
 
   const saveReadIds = (nextIds) => {

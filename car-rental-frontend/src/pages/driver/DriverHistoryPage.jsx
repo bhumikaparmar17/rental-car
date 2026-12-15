@@ -1,13 +1,14 @@
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetDriverHistoryQuery,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
 import { BookingStatus } from '../../components/common/StatusBadge';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function DriverHistoryPage() {
-  useRentalSync();
-  const history = rentalService.getDriverHistory();
+  const query = useGetDriverHistoryQuery();
 
   const columns = [
     {
@@ -36,11 +37,15 @@ export function DriverHistoryPage() {
         description="Completed weekly rental assignments."
       />
 
-      <DataTable
-        columns={columns}
-        data={history}
-        emptyMessage="No completed rentals in your history yet."
-      />
+      {!query.data || query.error ? (
+        <DataState query={query} />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={query.data}
+          emptyMessage="No completed rentals in your history yet."
+        />
+      )}
     </PageTransition>
   );
 }

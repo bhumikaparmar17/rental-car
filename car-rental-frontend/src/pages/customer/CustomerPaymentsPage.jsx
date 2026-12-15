@@ -1,13 +1,14 @@
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetCustomerPaymentsQuery,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
 import { PaymentStatusBadge } from '../../components/common/StatusBadge';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function CustomerPaymentsPage() {
-  useRentalSync();
-  const payments = rentalService.getCustomerPayments();
+  const query = useGetCustomerPaymentsQuery();
 
   const columns = [
     {
@@ -36,11 +37,15 @@ export function CustomerPaymentsPage() {
         description="Demo payment history for your weekly rental bookings."
       />
 
-      <DataTable
-        columns={columns}
-        data={payments}
-        emptyMessage="No demo payment records found."
-      />
+      {!query.data || query.error ? (
+        <DataState query={query} />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={query.data}
+          emptyMessage="No demo payment records found."
+        />
+      )}
     </PageTransition>
   );
 }

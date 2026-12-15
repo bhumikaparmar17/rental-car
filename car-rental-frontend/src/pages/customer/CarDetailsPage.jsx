@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import { useSelector } from 'react-redux';
+import {
+  useGetVehicleQuery,
+} from '../../services/api';
+import { selectSession } from '../../services/authSlice';
+import { recordOf } from '../../utils/queryState';
+import { calculateWeeklyQuote } from '../../utils/quote';
+import { DataState } from '../../components/common/DataState';
+import { localDate } from '../../utils/dates';
 import { useToast } from '../../app/ToastContext';
 import { VehicleSpecs } from '../../components/common/VehicleSpecs';
 import { Button } from '../../components/common/Button';
@@ -11,7 +18,6 @@ import { inputClassName } from '../../components/common/FormField';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function CarDetailsPage() {
-  useRentalSync();
   const { id } = useParams();
   const [searchParams] = useSearchParams();
   const routeLocation = useLocation();
@@ -21,10 +27,14 @@ export function CarDetailsPage() {
   const carsBasePath = inCustomerPortal ? '/customer/cars' : '/cars';
   const bookingBasePath = inCustomerPortal ? '/customer/booking' : '/booking';
 
-  const vehicle = rentalService.getVehicleById(id);
+  const query = useGetVehicleQuery(id);
+  const vehicle = recordOf(query);
+  const session = useSelector(selectSession);
   const [activeImgIdx, setActiveImgIdx] = useState(0);
-  const [pickupDate, setPickupDate] = useState(searchParams.get('pickupDate') || '2026-12-14');
-  const [returnDate, setReturnDate] = useState(searchParams.get('returnDate') || '2026-12-21');
+  const [pickupDate, setPickupDate] = useState(searchParams.get('pickupDate') || localDate(1));
+  const [returnDate, setReturnDate] = useState(searchParams.get('returnDate') || localDate(8));
+
+  if (vehicle === undefined) return <DataState query={query} />;
 
   if (!vehicle) {
     return (
@@ -43,7 +53,7 @@ export function CarDetailsPage() {
   }
 
   const gallery = vehicle.gallery?.length ? vehicle.gallery : [vehicle.image];
-  const quote = rentalService.calculateWeeklyQuote(pickupDate, returnDate, vehicle.weeklyRate);
+  const quote = calculateWeeklyQuote(pickupDate, returnDate, vehicle.weeklyRate);
 
   const handleContinue = (e) => {
     e.preventDefault();
@@ -53,7 +63,7 @@ export function CarDetailsPage() {
       location: searchParams.get('location') || vehicle.location,
     });
     const checkoutUrl = `${bookingBasePath}/${vehicle.id}?${params.toString()}`;
-    if (rentalService.getAuthSession().role !== 'customer') {
+    if (session.role !== 'customer') {
       showToast('Please sign in as a Customer to continue booking.', 'info');
       navigate('/login', { state: { from: `/customer/booking/${vehicle.id}?${params.toString()}` } });
       return;
@@ -140,6 +150,7 @@ export function CarDetailsPage() {
               <input
                 type="date"
                 value={pickupDate}
+                min={localDate()}
                 onChange={(e) => setPickupDate(e.target.value)}
                 className={inputClassName}
                 required

@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetBookingsQuery,
+} from '../../services/api';
+import { useDebounced } from '../../hooks/useDebounced';
+import { DataState } from '../../components/common/DataState';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
 import { BookingStatus, PaymentStatusBadge } from '../../components/common/StatusBadge';
@@ -12,11 +15,11 @@ import { PageTransition } from '../../components/common/MotionPrimitives';
 const STATUS_TABS = ['All', 'Pending', 'Confirmed', 'Active', 'Completed', 'Cancelled'];
 
 export function AdminBookingsPage() {
-  useRentalSync();
   const [statusFilter, setStatusFilter] = useState('All');
   const [search, setSearch] = useState('');
 
-  const bookings = rentalService.getBookings({ status: statusFilter, search });
+  const term = useDebounced(search.trim());
+  const query = useGetBookingsQuery({ status: statusFilter, search: term });
 
   const columns = [
     {
@@ -86,7 +89,11 @@ export function AdminBookingsPage() {
         ))}
       </div>
 
-      <DataTable columns={columns} data={bookings} emptyMessage="No bookings match your filters." />
+      {!query.data || query.error ? (
+        <DataState query={query} />
+      ) : (
+        <DataTable columns={columns} data={query.data} emptyMessage="No bookings match your filters." />
+      )}
     </PageTransition>
   );
 }

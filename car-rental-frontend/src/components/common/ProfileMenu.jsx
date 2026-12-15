@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ChevronDown, Settings, LogOut } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
+import { useSelector } from 'react-redux';
+import { useUpdateProfileMutation } from '../../services/api';
+import { selectProfile } from '../../services/authSlice';
+import { useLogout } from '../../hooks/useLogout';
 import { useToast } from '../../app/ToastContext';
 import { Modal } from './Modal';
 import { Button } from './Button';
@@ -17,13 +20,11 @@ export function ProfileMenu({ role }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const profile =
-    role === 'admin'
-      ? rentalService.getAdminProfile()
-      : role === 'driver'
-      ? rentalService.getDriverProfile()
-      : rentalService.getCurrentCustomer();
+  const profile = useSelector(selectProfile);
+  const [updateProfile] = useUpdateProfileMutation();
+  const logout = useLogout();
 
   const [form, setForm] = useState({
     name: profile?.name || '',
@@ -54,37 +55,37 @@ export function ProfileMenu({ role }) {
     setSettingsOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setError('');
+    setSaving(true);
     try {
-      if (role === 'admin') {
-        rentalService.updateAdminProfile({ name: form.name, email: form.email });
-      } else if (role === 'driver') {
-        rentalService.updateDriver(profile.id, {
-          name: form.name,
-          email: form.email,
-          phone: form.phone,
-        });
-      } else {
-        rentalService.updateCustomerProfile({
-          name: form.name,
-          email: form.email,
-          phone: form.phone,
-          address: form.address,
-        });
-      }
+      // Each role can change only the fields its form shows
+      const { name, email, phone, address } = form;
+      await updateProfile(
+        role === 'admin'
+          ? { name, email }
+          : role === 'driver'
+          ? { name, email, phone }
+          : { name, email, phone, address }
+      ).unwrap();
       setSettingsOpen(false);
       showToast('Profile settings updated.', 'success');
     } catch (err) {
       setError(err.message || 'Could not update profile.');
+    } finally {
+      setSaving(false);
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setMenuOpen(false);
-    rentalService.logout();
-    navigate('/login');
+    try {
+      await logout();
+      navigate('/login');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   const initials = (profile?.name || 'U')
@@ -210,7 +211,7 @@ export function ProfileMenu({ role }) {
             <Button variant="secondary" onClick={() => setSettingsOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" loading={saving}>
               Save Changes
             </Button>
           </div>

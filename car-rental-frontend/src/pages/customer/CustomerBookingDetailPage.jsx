@@ -1,8 +1,15 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useCancelBookingMutation,
+  useGetCustomerBookingQuery,
+  usePayBookingMutation,
+  useUpdateBookingDatesMutation,
+} from '../../services/api';
+import { recordOf } from '../../utils/queryState';
+import { calculateWeeklyQuote } from '../../utils/quote';
+import { DataState } from '../../components/common/DataState';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { VehicleSummary } from '../../components/common/VehicleSummary';
@@ -16,16 +23,24 @@ import { FormField, inputClassName } from '../../components/common/FormField';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function CustomerBookingDetailPage() {
-  useRentalSync();
   const { id } = useParams();
   const { showToast } = useToast();
-  const booking = rentalService.getBookingById(id);
+  const query = useGetCustomerBookingQuery(id);
+  const booking = recordOf(query);
+  const [updateDates, { isLoading: saving }] = useUpdateBookingDatesMutation();
+  const [cancelBooking] = useCancelBookingMutation();
+  const [payBooking, { isLoading: paying }] = usePayBookingMutation();
+  const [payOpen, setPayOpen] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState('Demo Card •••• 4242');
+  const [paymentOutcome, setPaymentOutcome] = useState('success');
 
   const [editOpen, setEditOpen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
-  const [pickupDate, setPickupDate] = useState(booking?.pickupDate || '');
-  const [returnDate, setReturnDate] = useState(booking?.returnDate || '');
+  const [pickupDate, setPickupDate] = useState('');
+  const [returnDate, setReturnDate] = useState('');
   const [editError, setEditError] = useState('');
+
+  if (booking === undefined) return <DataState query={query} />;
 
   if (!booking) {
     return (
@@ -41,11 +56,28 @@ export function CustomerBookingDetailPage() {
   }
 
   const canModify = booking.status === 'Pending' || booking.status === 'Confirmed';
-  const liveQuote = rentalService.calculateWeeklyQuote(
+  const canPay = canModify && ['Failed (Demo)', 'Pending'].includes(booking.paymentStatus);
+  const liveQuote = calculateWeeklyQuote(
     pickupDate,
     returnDate,
     booking.weeklyRate
   );
+
+  const handlePay = async (e) => {
+    e.preventDefault();
+    try {
+      const updated = await payBooking({ id: booking.id, paymentMethod, paymentOutcome }).unwrap();
+      setPayOpen(false);
+      const paid = updated.paymentStatus === 'Paid (Demo)';
+      showToast(
+        paid ? 'Demo payment successful.' : 'Demo payment failed. You can try again.',
+        paid ? 'success' : 'error'
+      );
+    } catch (err) {
+      setPayOpen(false);
+      showToast(err.message || 'Could not record the payment.', 'error');
+    }
+  };
 
   const openEditModal = () => {
     setEditError('');
@@ -54,14 +86,11 @@ export function CustomerBookingDetailPage() {
     setEditOpen(true);
   };
 
-  const handleSaveDates = (e) => {
+  const handleSaveDates = async (e) => {
     e.preventDefault();
     setEditError('');
     try {
-      rentalService.updateCustomerBookingDates(booking.id, {
-        pickupDate,
-        returnDate,
-      });
+      await updateDates({ id: booking.id, pickupDate, returnDate }).unwrap();
       setEditOpen(false);
       showToast(`Dates updated for ${booking.reference}.`, 'success');
     } catch (err) {
@@ -69,9 +98,9 @@ export function CustomerBookingDetailPage() {
     }
   };
 
-  const handleConfirmCancel = () => {
+  const handleConfirmCancel = async () => {
     try {
-      rentalService.cancelCustomerBooking(booking.id);
+      await cancelBooking(booking.id).unwrap();
       setCancelOpen(false);
       showToast(`Booking ${booking.reference} cancelled.`, 'info');
     } catch (err) {
@@ -105,6 +134,11 @@ export function CustomerBookingDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             <PaymentStatusBadge status={booking.paymentStatus} />
             <BookingStatus status={booking.status} />
+            {canPay && (
+              <Button size="sm" variant="gold" onClick={() => setPayOpen(true)}>
+                Pay Now
+              </Button>
+            )}
             {canModify && (
               <>
                 <Button size="sm" variant="secondary" onClick={openEditModal}>
@@ -168,6 +202,47 @@ export function CustomerBookingDetailPage() {
       </div>
 
       <Modal
+        open={payOpen}
+        onClose={() => setPayOpen(false)}
+        title={`Demo Payment — ${booking.reference}`}
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handlePay} className="space-y-3.5">
+          <p className="text-sm text-charcoal">
+            Amount: <strong>${booking.totalAmount}</strong>. No real money is collected.
+          </p>
+          <FormField label="Payment method">
+            <select
+              value={paymentMethod}
+              onChange={(e) => setPaymentMethod(e.target.value)}
+              className={inputClassName}
+            >
+              <option value="Demo Card •••• 4242">Demo Card •••• 4242</option>
+              <option value="Demo Bank Transfer">Demo Bank Transfer</option>
+            </select>
+          </FormField>
+          <FormField label="Simulated payment result">
+            <select
+              value={paymentOutcome}
+              onChange={(e) => setPaymentOutcome(e.target.value)}
+              className={inputClassName}
+            >
+              <option value="success">Simulate Success — Paid (Demo)</option>
+              <option value="failed">Simulate Failure — Failed (Demo)</option>
+            </select>
+          </FormField>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="secondary" onClick={() => setPayOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="gold" loading={paying}>
+              Pay
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
         open={editOpen}
         onClose={() => setEditOpen(false)}
         title={`Edit Dates — ${booking.reference}`}
@@ -218,7 +293,7 @@ export function CustomerBookingDetailPage() {
             <Button variant="secondary" onClick={() => setEditOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" loading={saving}>
               Save Dates
             </Button>
           </div>

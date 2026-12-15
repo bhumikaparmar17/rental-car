@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetPaymentsQuery,
+  useUpdatePaymentStatusMutation,
+} from '../../services/api';
+import { useDebounced } from '../../hooks/useDebounced';
+import { DataState } from '../../components/common/DataState';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
@@ -11,16 +15,21 @@ import { PageTransition } from '../../components/common/MotionPrimitives';
 const DEMO_PAYMENT_STATUSES = ['Pending', 'Paid (Demo)', 'Failed (Demo)', 'Refunded (Demo)'];
 
 export function AdminPaymentsPage() {
-  useRentalSync();
   const { showToast } = useToast();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
-  const payments = rentalService.getPayments({ search, status: statusFilter });
+  const term = useDebounced(search.trim());
+  const query = useGetPaymentsQuery({ search: term, status: statusFilter });
+  const [updateStatus] = useUpdatePaymentStatusMutation();
 
-  const handleStatusChange = (paymentId, nextStatus) => {
-    rentalService.updatePaymentStatus(paymentId, nextStatus);
-    showToast(`Demo payment status updated to ${nextStatus}.`, 'info');
+  const handleStatusChange = async (paymentId, nextStatus) => {
+    try {
+      await updateStatus({ id: paymentId, status: nextStatus }).unwrap();
+      showToast(`Demo payment status updated to ${nextStatus}.`, 'info');
+    } catch (err) {
+      showToast(err.message || 'Could not update the payment.', 'error');
+    }
   };
 
   const columns = [
@@ -62,7 +71,7 @@ export function AdminPaymentsPage() {
     <PageTransition className="space-y-4">
       <PageHeader
         title="Payments"
-        description="Read-only demo payment records. No real gateway charges or refunds occur in this UI phase."
+        description="Demo payment records. No real gateway charges or refunds occur."
       />
 
       <div className="flex flex-wrap gap-3">
@@ -86,7 +95,11 @@ export function AdminPaymentsPage() {
         </select>
       </div>
 
-      <DataTable columns={columns} data={payments} emptyMessage="No payment records found." />
+      {!query.data || query.error ? (
+        <DataState query={query} />
+      ) : (
+        <DataTable columns={columns} data={query.data} emptyMessage="No payment records found." />
+      )}
     </PageTransition>
   );
 }

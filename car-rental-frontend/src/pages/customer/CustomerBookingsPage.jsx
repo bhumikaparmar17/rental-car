@@ -1,6 +1,8 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetCustomerBookingsQuery,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
 import { BookingStatus, PaymentStatusBadge } from '../../components/common/StatusBadge';
@@ -8,9 +10,8 @@ import { Button } from '../../components/common/Button';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function CustomerBookingsPage() {
-  useRentalSync();
   const navigate = useNavigate();
-  const bookings = rentalService.getCustomerBookings();
+  const query = useGetCustomerBookingsQuery();
 
   const columns = [
     {
@@ -71,12 +72,16 @@ export function CustomerBookingsPage() {
         }
       />
 
-      <DataTable
-        columns={columns}
-        data={bookings}
-        onRowClick={(row) => navigate(`/customer/bookings/${row.id}`)}
-        emptyMessage="You have no bookings yet."
-      />
+      {!query.data || query.error ? (
+        <DataState query={query} />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={query.data}
+          onRowClick={(row) => navigate(`/customer/bookings/${row.id}`)}
+          emptyMessage="You have no bookings yet."
+        />
+      )}
     </PageTransition>
   );
 }

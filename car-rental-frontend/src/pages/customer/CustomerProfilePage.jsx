@@ -1,26 +1,36 @@
 import { useState } from 'react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import { useSelector } from 'react-redux';
+import { useUpdateProfileMutation } from '../../services/api';
+import { selectProfile } from '../../services/authSlice';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { Button } from '../../components/common/Button';
+import { ChangePasswordForm } from '../../components/common/ChangePasswordForm';
 import { FormField, inputClassName } from '../../components/common/FormField';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function CustomerProfilePage() {
-  useRentalSync();
   const { showToast } = useToast();
-  const customer = rentalService.getCurrentCustomer();
+  const customer = useSelector(selectProfile);
+  const [updateProfile] = useUpdateProfileMutation();
 
   const [name, setName] = useState(customer.name || '');
   const [email, setEmail] = useState(customer.email || '');
   const [phone, setPhone] = useState(customer.phone || '');
   const [address, setAddress] = useState(customer.address || '');
+  const [saving, setSaving] = useState(false);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    rentalService.updateCustomerProfile({ name, email, phone, address });
-    showToast('Profile updated (demo).', 'success');
+    setSaving(true);
+    try {
+      await updateProfile({ name, email, phone, address }).unwrap();
+      showToast('Profile updated.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not update profile.', 'error');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -70,10 +80,12 @@ export function CustomerProfilePage() {
             className={inputClassName}
           />
         </FormField>
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" loading={saving}>
           Save Profile
         </Button>
       </form>
+
+      <ChangePasswordForm />
     </PageTransition>
   );
 }

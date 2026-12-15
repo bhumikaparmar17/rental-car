@@ -12,7 +12,7 @@ export function DriverProfile({ driver, showVerification = true, showAvailabilit
       <div>
         <p className="text-sm font-semibold text-navy">{driver.name}</p>
         <p className="text-xs text-slate-muted">
-          {driver.phone}
+          {driver.phone || 'Phone not available'}
           {driver.licenceNumber ? ` · Licence: ${driver.licenceNumber}` : ''}
         </p>
       </div>

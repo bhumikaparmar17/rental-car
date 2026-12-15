@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
-import { rentalService } from '../services/rentalService';
+import { useLoginMutation, useRegisterMutation } from '../services/api';
 import { useToast } from '../app/ToastContext';
 import { Button } from '../components/common/Button';
+import { DemoLoginButton } from '../components/common/TestLoginButtons';
 import { FormField, inputClassName } from '../components/common/FormField';
 import { LUXURY_EASE } from '../components/common/MotionPrimitives';
 import loginCarsBg from '../assets/images/login-cars-bg.jpg';
@@ -25,10 +26,9 @@ export function LoginPage({ initialMode = 'login' }) {
   const [role, setRole] = useState(redirectTo || isInitialRegister ? 'customer' : 'admin');
   const [customerRegister, setCustomerRegister] = useState(isInitialRegister);
   const [name, setName] = useState('');
-  const [email, setEmail] = useState(
-    isInitialRegister ? '' : redirectTo ? 'aarav.mehta@example.com' : 'admin@crowndrive.demo'
-  );
-  const [password, setPassword] = useState(isInitialRegister ? '' : 'demo1234');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
@@ -36,68 +36,53 @@ export function LoginPage({ initialMode = 'login' }) {
     setCustomerRegister(nextRegister);
     setShowPassword(false);
     setError('');
-    if (nextRegister) {
-      setName('');
-      setEmail('');
-      setPassword('');
-    } else {
-      setName('');
-      setEmail('aarav.mehta@example.com');
-      setPassword('demo1234');
-    }
+    setName('');
+    setEmail('');
+    setPassword('');
   };
 
   const handleRoleChange = (nextRole) => {
     setRole(nextRole);
     setShowPassword(false);
     setError('');
-    if (nextRole === 'customer') {
-      if (customerRegister) {
-        setName('');
-        setEmail('');
-        setPassword('');
-      } else {
-        setName('');
-        setEmail('aarav.mehta@example.com');
-        setPassword('demo1234');
-      }
-    } else if (nextRole === 'admin') {
-      setName('');
-      setEmail('admin@crowndrive.demo');
-      setPassword('demo1234');
-    } else {
-      setName('');
-      setEmail('marcus.sterling@crowndrive.demo');
-      setPassword('demo1234');
-    }
+    setName('');
+    setEmail('');
+    setPassword('');
   };
 
-  const handleSubmit = (e) => {
+  const [login] = useLoginMutation();
+  const [registerAccount] = useRegisterMutation();
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setError('');
+    setSubmitting(true);
+    const isRegister = role === 'customer' && customerRegister;
     try {
-      rentalService.login({
-        role,
-        name,
-        email,
-        password,
-        isRegister: role === 'customer' && customerRegister,
-      });
-      if (role === 'admin') {
+      // Where to go is decided by the role the server returns, not the selected tab.
+      // The role is only a check against the selected tab; the server decides the real role
+      const { user } = await (isRegister
+        ? registerAccount({ name, email, password })
+        : login({ email, password, role: role.toUpperCase() })
+      ).unwrap();
+      const session = { role: user.role.toLowerCase() };
+      if (session.role === 'admin') {
         showToast('Signed in as Admin.', 'success');
         navigate('/admin');
-      } else if (role === 'driver') {
+      } else if (session.role === 'driver') {
         showToast('Signed in to Driver Portal.', 'success');
         navigate('/driver');
       } else {
         showToast(
-          customerRegister ? 'Demo customer account created.' : 'Signed in as Customer.',
+          isRegister ? 'Account created.' : 'Signed in as Customer.',
           'success'
         );
         navigate(redirectTo || '/customer');
       }
     } catch (err) {
       setError(err.message || 'Unable to sign in.');
+      setSubmitting(false);
     }
   };
 
@@ -205,6 +190,7 @@ export function LoginPage({ initialMode = 'login' }) {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                placeholder="Password"
                 className={`${inputClassName} pr-10`}
                 required
               />
@@ -225,11 +211,21 @@ export function LoginPage({ initialMode = 'login' }) {
             </p>
           )}
 
-          <Button type="submit" variant="primary" className="w-full">
+          <Button type="submit" variant="primary" className="w-full" loading={submitting}>
             {role === 'customer' && customerRegister
               ? 'Create Account'
               : `Sign In as ${ROLES.find((r) => r.id === role)?.label}`}
           </Button>
+
+          <DemoLoginButton
+            role={role === 'customer' && customerRegister ? null : role}
+            disabled={submitting}
+            onFill={(demo) => {
+              setEmail(demo.email);
+              setPassword(demo.password);
+              setError('');
+            }}
+          />
         </form>
 
         {role === 'customer' && (

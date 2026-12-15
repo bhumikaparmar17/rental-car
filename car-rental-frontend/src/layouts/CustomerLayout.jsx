@@ -10,8 +10,10 @@ import {
   LogOut,
   X,
 } from 'lucide-react';
-import { rentalService } from '../services/rentalService';
-import { useRentalSync } from '../services/useRentalSync';
+import { useSelector } from 'react-redux';
+import { selectSession } from '../services/authSlice';
+import { useLogout } from '../hooks/useLogout';
+import { useToast } from '../app/ToastContext';
 import { LUXURY_EASE } from '../components/common/MotionPrimitives';
 import { PanelNavbar } from '../components/common/PanelNavbar';
 
@@ -24,18 +26,23 @@ const NAV_ITEMS = [
 ];
 
 export function CustomerLayout() {
-  useRentalSync();
+  const logout = useLogout();
   const navigate = useNavigate();
+  const { showToast } = useToast();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const session = rentalService.getAuthSession();
+  const session = useSelector(selectSession);
 
   if (session.role !== 'customer') {
     return <Navigate to="/login" replace />;
   }
 
-  const handleSignOut = () => {
-    rentalService.logout();
-    navigate('/login');
+  const handleSignOut = async () => {
+    try {
+      await logout();
+      navigate('/login');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   const linkClass = ({ isActive }) =>

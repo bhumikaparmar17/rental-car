@@ -1,8 +1,12 @@
 import { useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { CarFront } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetLocationsQuery,
+  useGetVehiclesQuery,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
+import { localDate } from '../../utils/dates';
 import { VehicleCard } from '../../components/common/VehicleCard';
 import { EmptyState } from '../../components/common/EmptyState';
 import { Button } from '../../components/common/Button';
@@ -14,7 +18,6 @@ import {
 } from '../../components/common/MotionPrimitives';
 
 export function AvailableCarsPage() {
-  useRentalSync();
   const [searchParams, setSearchParams] = useSearchParams();
   const routeLocation = useLocation();
   const detailBasePath = routeLocation.pathname.startsWith('/customer')
@@ -22,19 +25,20 @@ export function AvailableCarsPage() {
     : '/cars';
 
   const [location, setLocation] = useState(searchParams.get('location') || 'All');
-  const [pickupDate, setPickupDate] = useState(searchParams.get('pickupDate') || '2026-12-14');
-  const [returnDate, setReturnDate] = useState(searchParams.get('returnDate') || '2026-12-21');
+  const [pickupDate, setPickupDate] = useState(searchParams.get('pickupDate') || localDate(1));
+  const [returnDate, setReturnDate] = useState(searchParams.get('returnDate') || localDate(8));
   const [vehicleType, setVehicleType] = useState(searchParams.get('type') || 'All');
   const [sortBy, setSortBy] = useState(searchParams.get('sortBy') || 'default');
 
-  const vehicles = rentalService.getVehicles({
-    onlyActive: true,
+  const locations = useGetLocationsQuery().data || [];
+  const query = useGetVehiclesQuery({
     location,
     pickupDate,
     returnDate,
     type: vehicleType,
     sortBy,
   });
+  const vehicles = query.data || [];
 
   const handleUpdateSearch = (e) => {
     e.preventDefault();
@@ -56,9 +60,10 @@ export function AvailableCarsPage() {
     setSearchParams(new URLSearchParams());
   };
 
-  const searchQuery = `?pickupDate=${pickupDate}&returnDate=${returnDate}&location=${encodeURIComponent(
-    location === 'All' ? rentalService.LOCATIONS[0] : location
-  )}`;
+  // With "All locations" the booking starts from the vehicle's own location
+  const searchQuery = `?pickupDate=${pickupDate}&returnDate=${returnDate}${
+    location === 'All' ? '' : `&location=${encodeURIComponent(location)}`
+  }`;
 
   return (
     <PageTransition className="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-5">
@@ -84,9 +89,9 @@ export function AvailableCarsPage() {
             className={inputClassName}
           >
             <option value="All">All locations</option>
-            {rentalService.LOCATIONS.map((loc) => (
-              <option key={loc} value={loc}>
-                {loc}
+            {locations.map((loc) => (
+              <option key={loc.id} value={loc.name}>
+                {loc.name}
               </option>
             ))}
           </select>
@@ -97,6 +102,7 @@ export function AvailableCarsPage() {
           <input
             type="date"
             value={pickupDate}
+            min={localDate()}
             onChange={(e) => {
               const nextPickup = e.target.value;
               setPickupDate(nextPickup);
@@ -153,7 +159,9 @@ export function AvailableCarsPage() {
       </form>
 
       {/* Vehicle List */}
-      {vehicles.length === 0 ? (
+      {!query.data || query.error ? (
+        <DataState query={query} />
+      ) : vehicles.length === 0 ? (
         <EmptyState
           icon={CarFront}
           title="No matching vehicles"

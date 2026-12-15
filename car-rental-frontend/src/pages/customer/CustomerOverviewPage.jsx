@@ -1,6 +1,10 @@
 import { Link } from 'react-router-dom';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import { useSelector } from 'react-redux';
+import {
+  useGetCustomerBookingsQuery,
+} from '../../services/api';
+import { selectProfile } from '../../services/authSlice';
+import { DataState } from '../../components/common/DataState';
 import { PageHeader } from '../../components/common/PageHeader';
 import { VehicleSummary } from '../../components/common/VehicleSummary';
 import { BookingStatus, PaymentStatusBadge } from '../../components/common/StatusBadge';
@@ -8,9 +12,10 @@ import { Button } from '../../components/common/Button';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function CustomerOverviewPage() {
-  useRentalSync();
-  const customer = rentalService.getCurrentCustomer();
-  const bookings = rentalService.getCustomerBookings();
+  const customer = useSelector(selectProfile);
+  const query = useGetCustomerBookingsQuery();
+  if (!query.data) return <DataState query={query} />;
+  const bookings = query.data;
 
   const activeBookings = bookings.filter((b) => b.status === 'Active');
   const upcomingBookings = bookings.filter(

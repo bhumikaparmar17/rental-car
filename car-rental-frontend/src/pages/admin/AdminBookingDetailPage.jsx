@@ -1,8 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useAssignDriverMutation,
+  useGetBookingQuery,
+  useGetEligibleDriversQuery,
+  useUnassignDriverMutation,
+  useUpdateBookingStatusMutation,
+} from '../../services/api';
+import { recordOf } from '../../utils/queryState';
+import { DataState } from '../../components/common/DataState';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { VehicleSummary } from '../../components/common/VehicleSummary';
@@ -16,15 +23,29 @@ import { PageTransition } from '../../components/common/MotionPrimitives';
 
 const BOOKING_STATUSES = ['Pending', 'Confirmed', 'Active', 'Completed', 'Cancelled'];
 
+// Drivers can only be changed before the rental starts
+const canAssign = (booking) => booking.status === 'Pending' || booking.status === 'Confirmed';
+
 export function AdminBookingDetailPage() {
-  useRentalSync();
   const { id } = useParams();
   const { showToast } = useToast();
 
-  const booking = rentalService.getBookingById(id);
-  const [statusDraft, setStatusDraft] = useState(booking?.status || 'Pending');
+  const query = useGetBookingQuery(id);
+  const booking = recordOf(query);
+  const [updateStatus] = useUpdateBookingStatusMutation();
+  const [assignDriver] = useAssignDriverMutation();
+  const [unassignDriver] = useUnassignDriverMutation();
+  const [statusDraft, setStatusDraft] = useState('');
   const [assignOpen, setAssignOpen] = useState(false);
-  const [selectedDriverId, setSelectedDriverId] = useState(booking?.assignedDriverId || '');
+  const [selectedDriverId, setSelectedDriverId] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // The server decides who is eligible; only asked while the dialog is open
+  const eligible = useGetEligibleDriversQuery(id, { skip: !assignOpen });
+
+  useEffect(() => setStatusDraft(booking?.status || ''), [booking?.status]);
+
+  if (booking === undefined) return <DataState query={query} />;
 
   if (!booking) {
     return (
@@ -39,19 +60,40 @@ export function AdminBookingDetailPage() {
     );
   }
 
-  const eligibleList = rentalService.getEligibleDrivers(booking.id);
+  const eligibleList = eligible.data || [];
 
-  const handleSaveStatus = () => {
-    rentalService.updateBookingStatus(booking.id, statusDraft);
-    showToast(`Booking ${booking.reference} updated to ${statusDraft}.`, 'success');
+  // Runs a change and reports the server's answer
+  const run = async (action, message) => {
+    setBusy(true);
+    try {
+      await action().unwrap();
+      showToast(message, 'success');
+      return true;
+    } catch (err) {
+      showToast(err.message || 'Could not update the booking.', 'error');
+      return false;
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleAssignDriver = () => {
+  const handleSaveStatus = () =>
+    run(
+      () => updateStatus({ id: booking.id, status: statusDraft }),
+      `Booking ${booking.reference} updated to ${statusDraft}.`
+    );
+
+  const handleAssignDriver = async () => {
     if (!selectedDriverId) return;
-    rentalService.assignDriver(booking.id, selectedDriverId);
-    setAssignOpen(false);
-    showToast('Driver assigned to booking.', 'success');
+    const done = await run(
+      () => assignDriver({ id: booking.id, driverId: selectedDriverId }),
+      'Driver assigned to booking.'
+    );
+    if (done) setAssignOpen(false);
   };
+
+  const handleUnassign = () =>
+    run(() => unassignDriver(booking.id), 'Driver unassigned from booking.');
 
   return (
     <PageTransition className="space-y-5">
@@ -88,7 +130,12 @@ export function AdminBookingDetailPage() {
                 </option>
               ))}
             </select>
-            <Button onClick={handleSaveStatus} variant="primary">
+            <Button
+              onClick={handleSaveStatus}
+              variant="primary"
+              loading={busy}
+              disabled={statusDraft === booking.status}
+            >
               Save Status
             </Button>
           </div>
@@ -149,17 +196,31 @@ export function AdminBookingDetailPage() {
           <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-muted">
             Assigned Driver
           </h2>
-          <Button
-            size="sm"
-            variant="gold"
-            onClick={() => {
-              setSelectedDriverId(booking.assignedDriverId || '');
-              setAssignOpen(true);
-            }}
-          >
-            {booking.assignedDriver ? 'Change Driver' : 'Assign Driver'}
-          </Button>
+          {canAssign(booking) && (
+            <div className="flex items-center gap-2">
+              {booking.assignedDriver && (
+                <Button size="sm" variant="secondary" onClick={handleUnassign} disabled={busy}>
+                  Unassign
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="gold"
+                onClick={() => {
+                  setSelectedDriverId(booking.assignedDriverId || '');
+                  setAssignOpen(true);
+                }}
+              >
+                {booking.assignedDriver ? 'Change Driver' : 'Assign Driver'}
+              </Button>
+            </div>
+          )}
         </div>
+        {booking.driverWarning && (
+          <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
+            {booking.driverWarning}
+          </div>
+        )}
         <DriverProfile driver={booking.assignedDriver} />
       </div>
 
@@ -176,6 +237,7 @@ export function AdminBookingDetailPage() {
             <Button
               variant="primary"
               disabled={!selectedDriverId}
+              loading={busy}
               onClick={handleAssignDriver}
             >
               Assign
@@ -191,6 +253,10 @@ export function AdminBookingDetailPage() {
           </p>
 
           <div className="space-y-2">
+            {!eligible.data && <DataState query={eligible} />}
+            {eligible.data && eligibleList.length === 0 && (
+              <p className="text-sm text-slate-muted">No drivers have been added yet.</p>
+            )}
             {eligibleList.map((drv) => (
               <label
                 key={drv.id}

@@ -1,6 +1,10 @@
 import { useState } from 'react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetDriverAssignmentsQuery,
+  useGetDriverProfileQuery,
+  useSetDriverAvailabilityMutation,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
@@ -10,17 +14,25 @@ import { Button } from '../../components/common/Button';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function DriverRentalsPage() {
-  useRentalSync();
   const { showToast } = useToast();
-  const profile = rentalService.getDriverProfile();
-  const assignments = rentalService.getDriverAssignments();
+  const profileQuery = useGetDriverProfileQuery();
+  const assignmentQuery = useGetDriverAssignmentsQuery();
   const [selectedId, setSelectedId] = useState(null);
+  const [setAvailability] = useSetDriverAvailabilityMutation();
+  const profile = profileQuery.data;
+  const assignments = assignmentQuery.data;
+  if (!profile) return <DataState query={profileQuery} />;
+  if (!assignments) return <DataState query={assignmentQuery} />;
 
   const isOnline = profile.availability === 'Available';
-  const handleToggleOnline = () => {
+  const handleToggleOnline = async () => {
     const next = isOnline ? 'Unavailable' : 'Available';
-    rentalService.setDriverAvailability(next);
-    showToast(`Status set to ${next === 'Available' ? 'Online' : 'Offline'}.`, 'info');
+    try {
+      await setAvailability(next).unwrap();
+      showToast(`Status set to ${next === 'Available' ? 'Online' : 'Offline'}.`, 'info');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   const selected =
@@ -122,7 +134,9 @@ export function DriverRentalsPage() {
             <div>
               <span className="text-slate-muted block">Customer Contact</span>
               <span className="font-medium text-charcoal">
-                {selected.customerName} · {selected.customerPhone}
+                {selected.customerName
+                  ? `${selected.customerName} · ${selected.customerPhone || 'No phone'}`
+                  : 'Hidden while your licence is rejected'}
               </span>
             </div>
           </div>

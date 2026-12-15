@@ -1,7 +1,14 @@
 import { useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useDeleteVehicleMutation,
+  useGetAdminVehiclesQuery,
+  useGetLocationsQuery,
+  useSaveVehicleMutation,
+  useUploadVehicleImageMutation,
+} from '../../services/api';
+import { useDebounced } from '../../hooks/useDebounced';
+import { DataState } from '../../components/common/DataState';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
@@ -9,6 +16,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { Modal } from '../../components/common/Modal';
 import { ConfirmDialog } from '../../components/common/ConfirmDialog';
 import { ImageUpload } from '../../components/common/ImageUpload';
+import { VehicleGallery } from '../../components/common/VehicleGallery';
 import { Button } from '../../components/common/Button';
 import { FormField, inputClassName } from '../../components/common/FormField';
 import { PageTransition } from '../../components/common/MotionPrimitives';
@@ -23,56 +31,96 @@ const EMPTY_FORM = {
   transmission: 'Automatic',
   fuel: 'Hybrid',
   weeklyRate: 500,
-  location: rentalService.LOCATIONS[0],
-  image: '',
+  location: '',
+  images: [],
+  imageFile: null,
   active: true,
   description: '',
 };
 
 export function AdminCarsPage() {
-  useRentalSync();
   const { showToast } = useToast();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [deleteTarget, setDeleteTarget] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [saveVehicle] = useSaveVehicleMutation();
+  const [uploadImage] = useUploadVehicleImageMutation();
+  const [deleteVehicle] = useDeleteVehicleMutation();
+  const [formError, setFormError] = useState('');
 
-  const vehicles = rentalService.getVehicles({ search, status: statusFilter });
+  const term = useDebounced(search.trim());
+  const query = useGetAdminVehiclesQuery({ search: term, status: statusFilter });
+  const vehicles = query.data || [];
+  const locationQuery = useGetLocationsQuery();
+  const locations = locationQuery.data || [];
 
   const openAdd = () => {
     setForm(EMPTY_FORM);
+    setFormError('');
     setModalOpen(true);
   };
 
   const openEdit = (car) => {
-    setForm({ ...car });
+    setForm({ ...EMPTY_FORM, ...car });
+    setFormError('');
     setModalOpen(true);
   };
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
-    rentalService.saveVehicle({
-      ...form,
-      seats: Number(form.seats),
-      weeklyRate: Number(form.weeklyRate),
-    });
-    setModalOpen(false);
-    showToast(form.id ? 'Vehicle updated.' : 'Vehicle added to fleet.', 'success');
+    setFormError('');
+    const location = locations.find((item) => item.name === (form.location || locations[0]?.name));
+    if (!location) {
+      setFormError('No pickup location is available yet.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const saved = await saveVehicle({
+        id: form.id,
+        name: form.name,
+        model: form.model,
+        type: form.type,
+        registration: form.registration,
+        seats: Number(form.seats),
+        transmission: form.transmission,
+        fuel: form.fuel,
+        weeklyRate: Number(form.weeklyRate),
+        locationId: location.id,
+        active: form.active,
+        description: form.description || '',
+      }).unwrap();
+      // Keep the id so that retrying a failed upload does not add the vehicle twice
+      setForm((current) => ({ ...current, id: saved.id }));
+      if (form.imageFile) {
+        await uploadImage({ id: saved.id, image: form.imageFile }).unwrap();
+        setForm((current) => ({ ...current, imageFile: null }));
+      }
+      setModalOpen(false);
+      showToast(form.id ? 'Vehicle updated.' : 'Vehicle added to fleet.', 'success');
+    } catch (err) {
+      setFormError(err.message || 'Could not save the vehicle.');
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const toggleActive = (car) => {
-    rentalService.saveVehicle({ id: car.id, active: !car.active });
-    showToast(
-      `${car.name} marked ${!car.active ? 'Active' : 'Inactive'}.`,
-      'info'
-    );
+  const toggleActive = async (car) => {
+    try {
+      await saveVehicle({ id: car.id, active: !car.active }).unwrap();
+      showToast(`${car.name} marked ${!car.active ? 'Active' : 'Inactive'}.`, 'info');
+    } catch (err) {
+      showToast(err.message || 'Could not change the status.', 'error');
+    }
   };
 
-  const handleConfirmDelete = () => {
+  const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     try {
-      rentalService.deleteVehicle(deleteTarget.id);
+      await deleteVehicle(deleteTarget.id).unwrap();
       showToast(`${deleteTarget.name} deleted.`, 'info');
       setDeleteTarget(null);
     } catch (err) {
@@ -171,7 +219,11 @@ export function AdminCarsPage() {
         </select>
       </div>
 
-      <DataTable columns={columns} data={vehicles} emptyMessage="No vehicles found." />
+      {!query.data || query.error ? (
+        <DataState query={query} />
+      ) : (
+        <DataTable columns={columns} data={vehicles} emptyMessage="No vehicles found." />
+      )}
 
       <Modal
         open={modalOpen}
@@ -179,6 +231,11 @@ export function AdminCarsPage() {
         title={form.id ? 'Edit Car' : 'Add Car'}
       >
         <form onSubmit={handleSave} className="space-y-3.5">
+          {formError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {formError}
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Vehicle name">
               <input
@@ -211,6 +268,7 @@ export function AdminCarsPage() {
               <input
                 type="number"
                 min="1"
+                step="0.01"
                 value={form.weeklyRate}
                 onChange={(e) => setForm({ ...form, weeklyRate: e.target.value })}
                 className={inputClassName}
@@ -250,26 +308,53 @@ export function AdminCarsPage() {
                 <option value="Manual">Manual</option>
               </select>
             </FormField>
+            <FormField label="Fuel">
+              <select
+                value={form.fuel}
+                onChange={(e) => setForm({ ...form, fuel: e.target.value })}
+                className={inputClassName}
+              >
+                <option value="Hybrid">Hybrid</option>
+                <option value="Petrol">Petrol</option>
+                <option value="Diesel">Diesel</option>
+              </select>
+            </FormField>
             <FormField label="Location">
               <select
                 value={form.location}
                 onChange={(e) => setForm({ ...form, location: e.target.value })}
                 className={inputClassName}
               >
-                {rentalService.LOCATIONS.map((loc) => (
-                  <option key={loc} value={loc}>
-                    {loc}
+                {locations.map((loc) => (
+                  <option key={loc.id} value={loc.name}>
+                    {loc.name}
                   </option>
                 ))}
               </select>
             </FormField>
           </div>
 
-          <ImageUpload
-            label="Vehicle image (preview)"
-            previewUrl={form.image}
-            onSelect={(url) => setForm({ ...form, image: url })}
-          />
+          <FormField label="Description">
+            <textarea
+              rows={3}
+              value={form.description || ''}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              className={inputClassName}
+            />
+          </FormField>
+
+          {form.id ? (
+            <VehicleGallery
+              vehicleId={form.id}
+              images={form.images}
+              onChange={(images) => setForm((current) => ({ ...current, images }))}
+            />
+          ) : (
+            <ImageUpload
+              label="Vehicle image (more can be added after saving)"
+              onSelect={(imageFile) => setForm({ ...form, imageFile })}
+            />
+          )}
 
           <label className="flex items-center gap-2 text-sm text-charcoal pt-1">
             <input
@@ -284,7 +369,7 @@ export function AdminCarsPage() {
             <Button variant="secondary" onClick={() => setModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" loading={saving}>
               Save Vehicle
             </Button>
           </div>

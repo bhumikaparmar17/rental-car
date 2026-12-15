@@ -1,23 +1,21 @@
 import { useEffect, useState } from 'react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import { useSelector } from 'react-redux';
+import { useUpdateProfileMutation } from '../../services/api';
+import { selectProfile } from '../../services/authSlice';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from './PageHeader';
 import { Button } from './Button';
+import { ChangePasswordForm } from './ChangePasswordForm';
 import { FormField, inputClassName } from './FormField';
 import { PageTransition } from './MotionPrimitives';
 
 export function RoleProfilePage({ role }) {
-  useRentalSync();
   const { showToast } = useToast();
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const profile =
-    role === 'admin'
-      ? rentalService.getAdminProfile()
-      : role === 'driver'
-      ? rentalService.getDriverProfile()
-      : rentalService.getCurrentCustomer();
+  const profile = useSelector(selectProfile);
+  const [updateProfile] = useUpdateProfileMutation();
 
   const [name, setName] = useState(profile?.name || '');
   const [email, setEmail] = useState(profile?.email || '');
@@ -31,20 +29,23 @@ export function RoleProfilePage({ role }) {
     setAddress(profile?.address || '');
   }, [profile?.id, profile?.name, profile?.email, profile?.phone, profile?.address]);
 
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     setError('');
+    setSaving(true);
     try {
-      if (role === 'admin') {
-        rentalService.updateAdminProfile({ name, email });
-      } else if (role === 'driver') {
-        rentalService.updateDriver(profile.id, { name, email, phone });
-      } else {
-        rentalService.updateCustomerProfile({ name, email, phone, address });
-      }
-      showToast('Profile updated (demo).', 'success');
+      await updateProfile(
+        role === 'admin'
+          ? { name, email }
+          : role === 'driver'
+          ? { name, email, phone }
+          : { name, email, phone, address }
+      ).unwrap();
+      showToast('Profile updated.', 'success');
     } catch (err) {
       setError(err.message || 'Could not update profile.');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -108,10 +109,12 @@ export function RoleProfilePage({ role }) {
           </FormField>
         )}
 
-        <Button type="submit" variant="primary">
+        <Button type="submit" variant="primary" loading={saving}>
           Save Profile
         </Button>
       </form>
+
+      <ChangePasswordForm />
     </PageTransition>
   );
 }

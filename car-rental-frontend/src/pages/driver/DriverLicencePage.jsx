@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import { useState } from 'react';
+import {
+  useGetDriverProfileQuery,
+  useSubmitDriverLicenceMutation,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DriverVerificationStatus } from '../../components/common/StatusBadge';
@@ -10,40 +13,54 @@ import { FormField, inputClassName } from '../../components/common/FormField';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function DriverLicencePage() {
-  useRentalSync();
-  const { showToast } = useToast();
-  const profile = rentalService.getDriverProfile();
+  const query = useGetDriverProfileQuery();
+  if (!query.data) return <DataState query={query} />;
+  return <LicenceForm profile={query.data} />;
+}
 
+function LicenceForm({ profile }) {
+  const { showToast } = useToast();
   const [licenceNumber, setLicenceNumber] = useState(profile.licenceNumber || '');
   const [licenceExpiry, setLicenceExpiry] = useState(profile.licenceExpiry || '');
-  const [frontUrl, setFrontUrl] = useState(profile.licenceFrontUrl || '');
-  const [backUrl, setBackUrl] = useState(profile.licenceBackUrl || '');
+  const [front, setFront] = useState(null);
+  const [back, setBack] = useState(null);
+  const [submitLicence, { isLoading: saving }] = useSubmitDriverLicenceMutation();
 
-  useEffect(() => {
-    setLicenceNumber(profile.licenceNumber || '');
-    setLicenceExpiry(profile.licenceExpiry || '');
-    setFrontUrl(profile.licenceFrontUrl || '');
-    setBackUrl(profile.licenceBackUrl || '');
-  }, [profile.id, profile.licenceNumber, profile.licenceExpiry, profile.licenceFrontUrl, profile.licenceBackUrl]);
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    rentalService.submitDriverLicence({
-      licenceNumber,
-      licenceExpiry,
-      licenceFrontUrl: frontUrl,
-      licenceBackUrl: backUrl,
-    });
-    showToast('Licence submitted for demo admin review.', 'success');
+    // Both sides are needed the first time; later a side can be replaced on its own
+    if ((!front && !profile.hasLicenceFront) || (!back && !profile.hasLicenceBack)) {
+      showToast('Choose images of both sides of the licence.', 'error');
+      return;
+    }
+    try {
+      await submitLicence({
+        licenceNumber,
+        expiryDate: licenceExpiry,
+        front,
+        back,
+      }).unwrap();
+      setFront(null);
+      setBack(null);
+      showToast('Licence submitted for admin review.', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
+    }
   };
 
   return (
     <PageTransition className="space-y-5">
       <PageHeader
         title="My Driving Licence"
-        description="Local UI preview only. Do not upload real personal documents."
+        description="Submit both sides of your licence for admin review. Images are stored privately."
         action={<DriverVerificationStatus status={profile.verificationStatus} />}
       />
+
+      {profile.notes && (
+        <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900 whitespace-pre-line">
+          <strong>{profile.verificationStatus}:</strong> {profile.notes}
+        </div>
+      )}
 
       <form
         onSubmit={handleSubmit}
@@ -75,13 +92,13 @@ export function DriverLicencePage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <ImageUpload
             label="Front of licence"
-            previewUrl={frontUrl}
-            onSelect={setFrontUrl}
+            previewUrl={profile.licenceFrontUrl}
+            onSelect={setFront}
           />
           <ImageUpload
             label="Back of licence"
-            previewUrl={backUrl}
-            onSelect={setBackUrl}
+            previewUrl={profile.licenceBackUrl}
+            onSelect={setBack}
           />
         </div>
 
@@ -90,7 +107,7 @@ export function DriverLicencePage() {
             <span>Current status:</span>
             <DriverVerificationStatus status={profile.verificationStatus} />
           </div>
-          <Button type="submit" variant="primary">
+          <Button type="submit" variant="primary" loading={saving}>
             Submit for Review
           </Button>
         </div>

@@ -1,6 +1,9 @@
 import { Link } from 'react-router-dom';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetDriverAssignmentsQuery,
+  useGetDriverProfileQuery,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
 import { PageHeader } from '../../components/common/PageHeader';
 import {
   DriverVerificationStatus,
@@ -11,9 +14,12 @@ import { Button } from '../../components/common/Button';
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function DriverOverviewPage() {
-  useRentalSync();
-  const profile = rentalService.getDriverProfile();
-  const assignments = rentalService.getDriverAssignments();
+  const profileQuery = useGetDriverProfileQuery();
+  const assignmentQuery = useGetDriverAssignmentsQuery();
+  const profile = profileQuery.data;
+  const assignments = assignmentQuery.data;
+  if (!profile) return <DataState query={profileQuery} />;
+  if (!assignments) return <DataState query={assignmentQuery} />;
   const nextRental = assignments[0] || null;
 
   return (

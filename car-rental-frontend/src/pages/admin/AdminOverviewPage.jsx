@@ -1,6 +1,11 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useGetAdminVehiclesQuery,
+  useGetBookingsQuery,
+  useGetDriversQuery,
+  useGetPaymentsQuery,
+} from '../../services/api';
+import { DataState } from '../../components/common/DataState';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
 import {
@@ -11,23 +16,58 @@ import {
 import { PageTransition } from '../../components/common/MotionPrimitives';
 
 export function AdminOverviewPage() {
-  useRentalSync();
   const navigate = useNavigate();
+  const queries = [
+    useGetAdminVehiclesQuery({}),
+    useGetBookingsQuery({}),
+    useGetDriversQuery({}),
+    useGetPaymentsQuery({}),
+  ];
+  const waiting = queries.find((query) => !query.data);
+  if (waiting) return <DataState query={waiting} />;
 
-  const activeCars = rentalService.getVehicles({ onlyActive: true }).length;
-  const allBookings = rentalService.getBookings();
+  const [vehicles, allBookings, drivers, payments] = queries.map((query) => query.data);
+  const activeCars = vehicles.filter((v) => v.active).length;
   const upcomingBookings = allBookings.filter(
     (b) => b.status === 'Pending' || b.status === 'Confirmed' || b.status === 'Active'
   ).length;
-  const needsReviewDrivers = rentalService.getDrivers({
-    verificationStatus: 'Pending Review',
-  });
+  const needsReviewDrivers = drivers.filter((d) => d.verificationStatus === 'Pending Review');
+  // Finished and cancelled bookings need no driver
   const bookingsAwaitingAction = allBookings.filter(
-    (b) => b.status === 'Pending' || !b.assignedDriverId
+    (b) => b.status === 'Pending' || (b.status === 'Confirmed' && !b.assignedDriverId)
   ).length;
-  const availableDrivers = rentalService
-    .getDrivers({ verificationStatus: 'Verified', availability: 'Available' })
-    .length;
+  const availableDrivers = drivers.filter(
+    (d) => d.verificationStatus === 'Verified' && d.effectiveAvailability === 'Available'
+  ).length;
+
+  const paymentTotal = (status) =>
+    payments.filter((p) => p.status === status).reduce((sum, p) => sum + p.amount, 0);
+  const paymentCount = (status) => payments.filter((p) => p.status === status).length;
+
+  const statistics = [
+    {
+      title: 'Fleet and bookings',
+      rows: [
+        ['Total vehicles', vehicles.length],
+        ['Total bookings', allBookings.length],
+        ...['Pending', 'Confirmed', 'Active', 'Completed', 'Cancelled'].map((status) => [
+          `${status} bookings`,
+          allBookings.filter((b) => b.status === status).length,
+        ]),
+      ],
+    },
+    {
+      title: 'Demo payments',
+      rows: [
+        ['Revenue (paid)', `$${paymentTotal('Paid (Demo)').toLocaleString('en-US')}`],
+        ['Refunded', `$${paymentTotal('Refunded (Demo)').toLocaleString('en-US')}`],
+        ['Paid payments', paymentCount('Paid (Demo)')],
+        ['Pending payments', paymentCount('Pending')],
+        ['Failed payments', paymentCount('Failed (Demo)')],
+        ['Refunded payments', paymentCount('Refunded (Demo)')],
+      ],
+    },
+  ];
 
   const metrics = [
     { label: 'Active Cars', value: activeCars },
@@ -73,6 +113,22 @@ export function AdminOverviewPage() {
           >
             <span className="text-xs font-medium text-slate-muted">{m.label}</span>
             <span className="text-2xl font-semibold text-navy">{m.value}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+        {statistics.map((group) => (
+          <div key={group.title} className="rounded-xl border border-border-warm bg-surface p-4">
+            <h2 className="text-base font-semibold text-navy mb-2">{group.title}</h2>
+            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
+              {group.rows.map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-2">
+                  <dt className="text-slate-muted">{label}</dt>
+                  <dd className="font-semibold text-navy">{value}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
         ))}
       </div>

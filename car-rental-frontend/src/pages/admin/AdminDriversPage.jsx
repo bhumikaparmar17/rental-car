@@ -1,8 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { AlertTriangle, Plus, X } from 'lucide-react';
-import { rentalService } from '../../services/rentalService';
-import { useRentalSync } from '../../services/useRentalSync';
+import {
+  useCreateDriverMutation,
+  useGetDriverQuery,
+  useGetDriversQuery,
+  useUpdateDriverMutation,
+  useUpdateDriverVerificationMutation,
+} from '../../services/api';
+import { useDebounced } from '../../hooks/useDebounced';
+import { DataState } from '../../components/common/DataState';
 import { useToast } from '../../app/ToastContext';
 import { PageHeader } from '../../components/common/PageHeader';
 import { DataTable } from '../../components/common/DataTable';
@@ -13,7 +20,6 @@ import { FormField, inputClassName } from '../../components/common/FormField';
 import { LUXURY_EASE, PageTransition } from '../../components/common/MotionPrimitives';
 
 export function AdminDriversPage() {
-  useRentalSync();
   const { showToast } = useToast();
   const [search, setSearch] = useState('');
   const [verificationFilter, setVerificationFilter] = useState('All');
@@ -22,41 +28,72 @@ export function AdminDriversPage() {
   const [addOpen, setAddOpen] = useState(false);
   const [newDriver, setNewDriver] = useState({ name: '', email: '', phone: '', password: '' });
   const [editOpen, setEditOpen] = useState(false);
-  const [editDriver, setEditDriver] = useState({ id: '', name: '', email: '', phone: '' });
+  const [editDriver, setEditDriver] = useState({ id: '', name: '', email: '', phone: '', password: '' });
   const [formError, setFormError] = useState('');
 
-  const drivers = rentalService.getDrivers({
-    search,
+  const [busy, setBusy] = useState(false);
+  const [reason, setReason] = useState('');
+  const [createDriver] = useCreateDriverMutation();
+  const [updateDriver] = useUpdateDriverMutation();
+  const [updateVerification] = useUpdateDriverVerificationMutation();
+  const term = useDebounced(search.trim());
+  const query = useGetDriversQuery({
+    search: term,
     verificationStatus: verificationFilter,
     availability: availabilityFilter,
   });
+  const drivers = query.data || [];
 
-  const selectedDriver = selectedDriverId
-    ? drivers.find((d) => d.id === selectedDriverId) || null
-    : null;
+  // The licence images come with short-lived links, so they are asked for on demand
+  const detail = useGetDriverQuery(selectedDriverId, { skip: !selectedDriverId });
+  const selectedDriver = selectedDriverId ? detail.currentData || null : null;
 
-  const handleCreateDriver = (e) => {
+  // Start from the saved note of whichever driver is open
+  useEffect(() => setReason(selectedDriver?.notes || ''), [selectedDriver?.id, selectedDriver?.notes]);
+
+  const handleCreateDriver = async (e) => {
     e.preventDefault();
     setFormError('');
+    setBusy(true);
     try {
-      const created = rentalService.createDriver(newDriver);
+      const created = await createDriver(newDriver).unwrap();
       setNewDriver({ name: '', email: '', phone: '', password: '' });
       setAddOpen(false);
       showToast(`Driver ${created.name} created. They can now sign in with Email & Password.`, 'success');
     } catch (err) {
       setFormError(err.message || 'Could not create driver.');
+    } finally {
+      setBusy(false);
     }
   };
 
-  const handleVerification = (driverId, status) => {
-    rentalService.updateDriverVerification(driverId, status);
-    showToast(`Driver verification updated to ${status} (UI demo).`, 'success');
+  const handleVerification = async (driver, status) => {
+    setBusy(true);
+    try {
+      // The version says which submission was reviewed
+      await updateVerification({
+        id: driver.id,
+        status,
+        licenceVersion: driver.licenceVersion,
+        // An approval clears the earlier reason
+        notes: status === 'Verified' ? '' : reason.trim(),
+      }).unwrap();
+      showToast(`Driver verification updated to ${status}.`, 'success');
+    } catch (err) {
+      showToast(err.message || 'Could not update verification.', 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const handleToggleAvailability = (driver) => {
+  const handleToggleAvailability = async (driver) => {
     const next = driver.availability === 'Available' ? 'Unavailable' : 'Available';
-    rentalService.updateDriver(driver.id, { availability: next });
-    showToast(`${driver.name} marked ${next}.`, 'info');
+    try {
+      await updateDriver({ id: driver.id, availability: next }).unwrap();
+      showToast(`${driver.name} marked ${next}.`, 'info');
+    } catch (err) {
+      showToast(err.message || 'Could not change availability.', 'error');
+    }
   };
 
   const openEditDriver = (driver) => {
@@ -65,20 +102,26 @@ export function AdminDriversPage() {
       id: driver.id,
       name: driver.name,
       email: driver.email,
-      phone: driver.phone,
+      phone: driver.phone || '',
+      password: '',
     });
     setEditOpen(true);
   };
 
-  const handleSaveEditDriver = (e) => {
+  const handleSaveEditDriver = async (e) => {
     e.preventDefault();
     setFormError('');
+    setBusy(true);
     try {
-      rentalService.updateDriver(editDriver.id, editDriver);
+      const { id, name, email, phone, password } = editDriver;
+      // An empty box keeps the current password
+      await updateDriver({ id, name, email, phone, ...(password && { password }) }).unwrap();
       setEditOpen(false);
       showToast('Driver details updated.', 'success');
     } catch (err) {
       setFormError(err.message || 'Could not update driver.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -161,11 +204,16 @@ export function AdminDriversPage() {
         </select>
       </div>
 
-      <DataTable
-        columns={columns}
-        data={drivers}
-        onRowClick={(r) => setSelectedDriverId(r.id)}
-      />
+      {!query.data || query.error ? (
+        <DataState query={query} />
+      ) : (
+        <DataTable
+          columns={columns}
+          data={drivers}
+          onRowClick={(r) => setSelectedDriverId(r.id)}
+          emptyMessage="No drivers found."
+        />
+      )}
 
       <AnimatePresence>
         {selectedDriver && (
@@ -218,7 +266,7 @@ export function AdminDriversPage() {
                 <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
                   <span>
-                    <strong>UI-Only Review Notice:</strong> Reviewing licence images here is a demo UI action and is not a real external background check or identity verification.
+                    <strong>Manual review:</strong> Approving a licence records your own check of these images. No external identity or background check is performed.
                   </span>
                 </div>
 
@@ -253,6 +301,17 @@ export function AdminDriversPage() {
                   </div>
                 </div>
 
+                <FormField label="Reason (shown to the driver if rejected or resubmission)">
+                  <textarea
+                    rows={3}
+                    maxLength={2000}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="e.g. The back image is blurred."
+                    className={`${inputClassName} h-auto py-2`}
+                  />
+                </FormField>
+
                 <div className="pt-2 border-t border-border-warm flex flex-wrap gap-2">
                   <Button
                     variant="secondary"
@@ -275,21 +334,24 @@ export function AdminDriversPage() {
                 <Button
                   variant="primary"
                   size="sm"
-                  onClick={() => handleVerification(selectedDriver.id, 'Verified')}
+                  onClick={() => handleVerification(selectedDriver, 'Verified')}
+                  disabled={busy || selectedDriver.verificationStatus === 'Not Submitted'}
                 >
                   Approve (Mark Verified)
                 </Button>
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => handleVerification(selectedDriver.id, 'Resubmission Required')}
+                  onClick={() => handleVerification(selectedDriver, 'Resubmission Required')}
+                  disabled={busy || selectedDriver.verificationStatus === 'Not Submitted'}
                 >
                   Request Resubmission
                 </Button>
                 <Button
                   variant="danger"
                   size="sm"
-                  onClick={() => handleVerification(selectedDriver.id, 'Rejected')}
+                  onClick={() => handleVerification(selectedDriver, 'Rejected')}
+                  disabled={busy || selectedDriver.verificationStatus === 'Not Submitted'}
                 >
                   Reject
                 </Button>
@@ -298,6 +360,12 @@ export function AdminDriversPage() {
           </>
         )}
       </AnimatePresence>
+
+      {selectedDriverId && !selectedDriver && (
+        <Modal open onClose={() => setSelectedDriverId(null)} title="Driver">
+          <DataState query={detail} />
+        </Modal>
+      )}
 
       <Modal
         open={editOpen}
@@ -337,11 +405,22 @@ export function AdminDriversPage() {
               required
             />
           </FormField>
+          <FormField label="New password" hint="Leave empty to keep the current password.">
+            <input
+              type="password"
+              value={editDriver.password}
+              onChange={(e) => setEditDriver({ ...editDriver, password: e.target.value })}
+              placeholder="At least 8 characters"
+              minLength={8}
+              autoComplete="new-password"
+              className={inputClassName}
+            />
+          </FormField>
           <div className="flex justify-end gap-2 pt-2">
             <Button variant="secondary" onClick={() => setEditOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" loading={busy}>
               Save Changes
             </Button>
           </div>
@@ -394,7 +473,8 @@ export function AdminDriversPage() {
               type="password"
               value={newDriver.password}
               onChange={(e) => setNewDriver({ ...newDriver, password: e.target.value })}
-              placeholder="Set driver password"
+              placeholder="At least 8 characters"
+              minLength={8}
               className={inputClassName}
               required
             />
@@ -403,7 +483,7 @@ export function AdminDriversPage() {
             <Button variant="secondary" onClick={() => setAddOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
+            <Button type="submit" variant="primary" loading={busy}>
               Create Driver
             </Button>
           </div>
