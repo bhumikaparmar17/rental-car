@@ -9,6 +9,7 @@ import {
   useGetDriverProfileQuery,
   useGetDriversQuery,
 } from '../../services/api';
+import { useLiveRefresh } from '../../hooks/useLiveRefresh';
 import { ProfileMenu } from './ProfileMenu';
 import { LUXURY_EASE } from './MotionPrimitives';
 
@@ -97,6 +98,8 @@ export function PanelNavbar({ role, onOpenSidebar }) {
   });
 
   const notifications = useNotifications(role);
+  // The navbar is on every signed-in screen, so this keeps all of them current
+  useLiveRefresh();
   const unreadCount = notifications.filter((n) => !readIds.includes(n.id)).length;
 
   const saveReadIds = (nextIds) => {

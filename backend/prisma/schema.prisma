@@ -41,13 +41,6 @@ enum PaymentStatus {
   REFUNDED
 }
 
-enum VehicleType {
-  EXECUTIVE_SEDAN
-  SEDAN
-  SUV
-  MPV
-}
-
 enum Transmission {
   AUTOMATIC
   MANUAL
@@ -125,7 +118,8 @@ model Vehicle {
   id           Int          @id @default(autoincrement())
   name         String       @db.VarChar(100)
   model        String       @db.VarChar(100)
-  type         VehicleType
+  // Free text so the admin can add new types; the usual ones are suggested in the form
+  type         String       @db.VarChar(50)
   registration String       @unique @db.VarChar(30)
   seats        Int
   transmission Transmission

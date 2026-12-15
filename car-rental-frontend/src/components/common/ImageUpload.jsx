@@ -5,7 +5,7 @@ const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_BYTES = 5 * 1024 * 1024;
 
 // Picks one image file and previews it. The parent uploads the file when the form is saved.
-export function ImageUpload({ label, previewUrl, onSelect }) {
+export function ImageUpload({ label, previewUrl, onSelect, readOnly = false }) {
   const [localUrl, setLocalUrl] = useState('');
   const [error, setError] = useState('');
 
@@ -30,16 +30,18 @@ export function ImageUpload({ label, previewUrl, onSelect }) {
     <div className="rounded-xl border border-border-warm bg-surface p-3.5 space-y-2.5">
       <div className="flex items-center justify-between">
         <span className="text-xs font-semibold text-navy">{label}</span>
-        <label className="inline-flex items-center gap-1.5 text-xs font-medium text-gold-dark hover:text-navy cursor-pointer">
-          <Upload className="w-3.5 h-3.5" />
-          <span>Choose file</span>
-          <input
-            type="file"
-            accept={TYPES.join(',')}
-            onChange={handleFileChange}
-            className="hidden"
-          />
-        </label>
+        {!readOnly && (
+          <label className="inline-flex items-center gap-1.5 text-xs font-medium text-gold-dark hover:text-navy cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            <span>Choose file</span>
+            <input
+              type="file"
+              accept={TYPES.join(',')}
+              onChange={handleFileChange}
+              className="hidden"
+            />
+          </label>
+        )}
       </div>
       <div className="h-40 rounded-lg border border-dashed border-border-warm bg-ivory flex items-center justify-center overflow-hidden">
         {shown ? (

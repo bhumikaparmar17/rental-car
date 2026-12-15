@@ -42,7 +42,7 @@ All paths start with `/api/v1`. Responses are `{ success, message?, data }`, or
 | Who | Method and path |
 |---|---|
 | Anyone | `POST /auth/register`, `POST /auth/login` |
-| Anyone | `GET /vehicles`, `GET /vehicles/:id`, `GET /locations` |
+| Anyone | `GET /vehicles`, `GET /vehicles/types` (usual types plus the ones in use; the vehicle type is free text), `GET /vehicles/:id`, `GET /locations` |
 | Signed in | `POST /auth/logout`, `GET /auth/me`, `GET /me`, `PATCH /me`, `PATCH /me/password` |
 | Customer | `POST /bookings`, `GET /bookings/:id`, `PATCH /bookings/:id/dates`, `POST /bookings/:id/cancel`, `POST /bookings/:id/payment` |
 | Customer | `GET /me/bookings`, `GET /me/payments` |

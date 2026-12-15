@@ -1,6 +1,6 @@
 import { prisma } from '../config/db.js';
 import { ApiError } from '../components/ApiError.js';
-import { FUEL_TYPES, TRANSMISSIONS, VEHICLE_TYPES } from '../components/vehicleOptions.js';
+import { DEFAULT_VEHICLE_TYPES, FUEL_TYPES, TRANSMISSIONS } from '../components/vehicleOptions.js';
 import { RELEASED_STATUSES } from '../components/bookingOptions.js';
 import { deleteImage, uploadVehicleImage } from './cloudinary.service.js';
 
@@ -22,7 +22,7 @@ export function toResponse({ images, location, ...vehicle }) {
     id: vehicle.id,
     name: vehicle.name,
     model: vehicle.model,
-    type: VEHICLE_TYPES[vehicle.type],
+    type: vehicle.type,
     registration: vehicle.registration,
     seats: vehicle.seats,
     transmission: TRANSMISSIONS[vehicle.transmission],
@@ -71,6 +71,16 @@ export async function listPublicVehicles({ location, type, pickupDate, returnDat
     orderBy: SORT_ORDERS[sortBy] ?? NEWEST_FIRST,
   });
   return vehicles.map(toResponse);
+}
+
+// The usual types plus any the admin has added to a vehicle; spelling differences in case are one type
+export async function listVehicleTypes() {
+  const rows = await prisma.vehicle.findMany({ where: { active: true }, select: { type: true } });
+  const types = new Map();
+  for (const type of [...DEFAULT_VEHICLE_TYPES, ...rows.map((row) => row.type)]) {
+    if (!types.has(type.toLowerCase())) types.set(type.toLowerCase(), type);
+  }
+  return [...types.values()].sort((a, b) => a.localeCompare(b));
 }
 
 export async function listAllVehicles({ search, active }) {

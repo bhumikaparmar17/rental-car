@@ -6,6 +6,7 @@ import { vehicleImageUpload } from '../middleware/upload.middleware.js';
 
 export const vehicleRouter = Router();
 vehicleRouter.get('/', vehicle.listPublic);
+vehicleRouter.get('/types', vehicle.listTypes);
 vehicleRouter.get('/:id', vehicle.getPublic);
 
 // Authorization runs before any upload is read.

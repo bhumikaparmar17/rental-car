@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
 import {
   useDeleteVehicleMutation,
   useGetAdminVehiclesQuery,
   useGetLocationsQuery,
+  useGetVehicleTypesQuery,
   useSaveVehicleMutation,
   useUploadVehicleImageMutation,
 } from '../../services/api';
@@ -56,6 +58,7 @@ export function AdminCarsPage() {
   const vehicles = query.data || [];
   const locationQuery = useGetLocationsQuery();
   const locations = locationQuery.data || [];
+  const vehicleTypes = useGetVehicleTypesQuery().data || [];
 
   const openAdd = () => {
     setForm(EMPTY_FORM);
@@ -276,16 +279,22 @@ export function AdminCarsPage() {
               />
             </FormField>
             <FormField label="Type">
-              <select
+              {/* Pick a suggested type or type a new one */}
+              <input
+                type="text"
+                list="vehicle-types"
                 value={form.type}
                 onChange={(e) => setForm({ ...form, type: e.target.value })}
                 className={inputClassName}
-              >
-                <option value="Executive Sedan">Executive Sedan</option>
-                <option value="Sedan">Sedan</option>
-                <option value="SUV">SUV</option>
-                <option value="MPV">MPV</option>
-              </select>
+                maxLength={50}
+                placeholder="e.g. Hatchback"
+                required
+              />
+              <datalist id="vehicle-types">
+                {vehicleTypes.map((type) => (
+                  <option key={type} value={type} />
+                ))}
+              </datalist>
             </FormField>
             <FormField label="Seats">
               <input
@@ -331,6 +340,15 @@ export function AdminCarsPage() {
                   </option>
                 ))}
               </select>
+              {!locations.length && (
+                <p className="mt-1.5 text-xs text-amber-800">
+                  No locations yet.{' '}
+                  <Link to="/admin/locations" className="font-semibold underline">
+                    Add a location first
+                  </Link>
+                  , then come back to add the car.
+                </p>
+              )}
             </FormField>
           </div>
 

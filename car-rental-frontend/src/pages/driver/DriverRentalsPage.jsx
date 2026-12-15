@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   useGetDriverAssignmentsQuery,
   useGetDriverProfileQuery,
@@ -18,7 +18,14 @@ export function DriverRentalsPage() {
   const profileQuery = useGetDriverProfileQuery();
   const assignmentQuery = useGetDriverAssignmentsQuery();
   const [selectedId, setSelectedId] = useState(null);
+  const detailsRef = useRef(null);
   const [setAvailability] = useSetDriverAvailabilityMutation();
+
+  // The details open below the table, so bring them into view
+  useEffect(() => {
+    if (selectedId !== null) detailsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [selectedId]);
+
   const profile = profileQuery.data;
   const assignments = assignmentQuery.data;
   if (!profile) return <DataState query={profileQuery} />;
@@ -35,8 +42,7 @@ export function DriverRentalsPage() {
     }
   };
 
-  const selected =
-    assignments.find((a) => a.id === selectedId) || assignments[0] || null;
+  const selected = assignments.find((a) => a.id === selectedId) || null;
 
   const columns = [
     {
@@ -108,12 +114,20 @@ export function DriverRentalsPage() {
       />
 
       {selected && (
-        <div className="rounded-xl border border-border-warm bg-surface p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-border-warm pb-3">
+        <div
+          ref={detailsRef}
+          className="rounded-xl border border-border-warm bg-surface p-5 space-y-4 scroll-mt-4"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-border-warm pb-3">
             <h2 className="text-base font-semibold text-navy">
               Rental Details — {selected.reference}
             </h2>
-            <BookingStatus status={selected.status} />
+            <div className="flex items-center gap-2">
+              <BookingStatus status={selected.status} />
+              <Button size="sm" variant="secondary" onClick={() => setSelectedId(null)}>
+                Close
+              </Button>
+            </div>
           </div>
 
           <VehicleSummary vehicle={selected.vehicle} showRate={false} />

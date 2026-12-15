@@ -1,7 +1,7 @@
 import { ApiError } from '../components/ApiError.js';
 import { sendSuccess } from '../components/ApiResponse.js';
 import * as validate from '../components/validators.js';
-import { FUEL_TYPES, TRANSMISSIONS, VEHICLE_TYPES } from '../components/vehicleOptions.js';
+import { FUEL_TYPES, TRANSMISSIONS } from '../components/vehicleOptions.js';
 import * as vehicles from '../services/vehicle.service.js';
 
 const SORT_VALUES = ['default', 'price-asc', 'price-desc'];
@@ -9,7 +9,7 @@ const SORT_VALUES = ['default', 'price-asc', 'price-desc'];
 const CLEANERS = {
   name: (value) => validate.text(value, 'Name', { max: 100 }),
   model: (value) => validate.text(value, 'Model', { max: 100 }),
-  type: (value) => validate.option(value, 'Type', VEHICLE_TYPES),
+  type: (value) => validate.text(value, 'Type', { max: 50 }),
   registration: (value) => validate.text(value, 'Registration', { max: 30 }),
   // Same range as the admin form
   seats: (value) => validate.integer(value, 'Seats', { min: 2, max: 12 }),
@@ -45,7 +45,7 @@ export async function listPublic(req, res) {
   const filters = {};
 
   if (present(location)) filters.location = validate.text(location, 'Location', { max: 100 });
-  if (present(type)) filters.type = validate.option(type, 'Type', VEHICLE_TYPES);
+  if (present(type)) filters.type = validate.text(type, 'Type', { max: 50 });
   if (present(sortBy)) {
     if (!SORT_VALUES.includes(sortBy)) {
       throw new ApiError(400, `sortBy must be one of: ${SORT_VALUES.join(', ')}`);
@@ -61,6 +61,10 @@ export async function listPublic(req, res) {
   }
 
   sendSuccess(res, { vehicles: await vehicles.listPublicVehicles(filters) });
+}
+
+export async function listTypes(req, res) {
+  sendSuccess(res, { types: await vehicles.listVehicleTypes() });
 }
 
 export async function getPublic(req, res) {

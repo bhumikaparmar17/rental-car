@@ -40,6 +40,11 @@ export function AdminOverviewPage() {
     (d) => d.verificationStatus === 'Verified' && d.effectiveAvailability === 'Available'
   ).length;
 
+  // A driver can be online but not counted yet, because the licence is not verified
+  const onlineNotVerified = drivers.filter(
+    (d) => d.availability === 'Available' && d.verificationStatus !== 'Verified'
+  ).length;
+
   const paymentTotal = (status) =>
     payments.filter((p) => p.status === status).reduce((sum, p) => sum + p.amount, 0);
   const paymentCount = (status) => payments.filter((p) => p.status === status).length;
@@ -73,7 +78,11 @@ export function AdminOverviewPage() {
     { label: 'Active Cars', value: activeCars },
     { label: 'Upcoming Bookings', value: upcomingBookings },
     { label: 'Needs Review', value: needsReviewDrivers.length + bookingsAwaitingAction },
-    { label: 'Available Drivers', value: availableDrivers },
+    {
+      label: 'Available Drivers',
+      value: availableDrivers,
+      hint: onlineNotVerified ? `${onlineNotVerified} online, licence not verified` : '',
+    },
   ];
 
   const recentColumns = [
@@ -112,7 +121,10 @@ export function AdminOverviewPage() {
             className="rounded-xl border border-border-warm bg-surface px-4 py-3.5 flex flex-col justify-between h-24"
           >
             <span className="text-xs font-medium text-slate-muted">{m.label}</span>
-            <span className="text-2xl font-semibold text-navy">{m.value}</span>
+            <span className="text-2xl font-semibold text-navy">
+              {m.value}
+              {m.hint && <span className="ml-2 text-xs font-normal text-amber-800">{m.hint}</span>}
+            </span>
           </div>
         ))}
       </div>

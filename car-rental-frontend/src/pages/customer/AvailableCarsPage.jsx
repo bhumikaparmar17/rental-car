@@ -4,6 +4,7 @@ import { CarFront } from 'lucide-react';
 import {
   useGetLocationsQuery,
   useGetVehiclesQuery,
+  useGetVehicleTypesQuery,
 } from '../../services/api';
 import { DataState } from '../../components/common/DataState';
 import { localDate } from '../../utils/dates';
@@ -31,6 +32,7 @@ export function AvailableCarsPage() {
   const [sortBy, setSortBy] = useState(searchParams.get('sortBy') || 'default');
 
   const locations = useGetLocationsQuery().data || [];
+  const vehicleTypes = useGetVehicleTypesQuery().data || [];
   const query = useGetVehiclesQuery({
     location,
     pickupDate,
@@ -133,10 +135,15 @@ export function AvailableCarsPage() {
             className={inputClassName}
           >
             <option value="All">All types</option>
-            <option value="Executive Sedan">Executive Sedan</option>
-            <option value="Sedan">Sedan</option>
-            <option value="SUV">SUV</option>
-            <option value="MPV">MPV</option>
+            {/* A type from the page link may not be in the list yet, so keep it selectable */}
+            {vehicleType !== 'All' && !vehicleTypes.includes(vehicleType) && (
+              <option value={vehicleType}>{vehicleType}</option>
+            )}
+            {vehicleTypes.map((type) => (
+              <option key={type} value={type}>
+                {type}
+              </option>
+            ))}
           </select>
         </div>
 

@@ -74,7 +74,7 @@ const bookingList = (data) => data.bookings.map(withVehicleImage);
 const booking = (data) => withVehicleImage(data.booking);
 
 // Any change can affect several screens, so every change reloads what is on screen
-const DATA = ['Vehicle', 'Booking', 'Payment', 'Driver', 'Profile'];
+export const DATA = ['Vehicle', 'Booking', 'Payment', 'Driver', 'Profile'];
 
 export const api = createApi({
   reducerPath: 'api',
@@ -126,6 +126,7 @@ export const api = createApi({
         vehicleList,
         ['Vehicle']
       ),
+      getVehicleTypes: query(() => '/vehicles/types', (data) => data.types, ['Vehicle']),
       getVehicle: query(
         (id) => `/vehicles/${encodeURIComponent(id)}`,
         (data) => withImage(data.vehicle),
@@ -300,6 +301,7 @@ export const {
   useGetDemoCredentialsMutation,
   useGetLocationsQuery,
   useGetVehiclesQuery,
+  useGetVehicleTypesQuery,
   useGetVehicleQuery,
   useGetAdminVehiclesQuery,
   useSaveVehicleMutation,

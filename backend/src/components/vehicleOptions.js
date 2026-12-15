@@ -1,10 +1,7 @@
+// Vehicle type is free text; these are always suggested next to the ones already in use
+export const DEFAULT_VEHICLE_TYPES = ['Executive Sedan', 'Sedan', 'SUV', 'MPV'];
+
 // Database code -> label shown by the frontend
-export const VEHICLE_TYPES = {
-  EXECUTIVE_SEDAN: 'Executive Sedan',
-  SEDAN: 'Sedan',
-  SUV: 'SUV',
-  MPV: 'MPV',
-};
 
 export const TRANSMISSIONS = {
   AUTOMATIC: 'Automatic',

@@ -25,6 +25,8 @@ function LicenceForm({ profile }) {
   const [front, setFront] = useState(null);
   const [back, setBack] = useState(null);
   const [submitLicence, { isLoading: saving }] = useSubmitDriverLicenceMutation();
+  // The licence can be sent only the first time, or when the admin asks for it again
+  const canSubmit = ['Not Submitted', 'Resubmission Required'].includes(profile.verificationStatus);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -62,6 +64,16 @@ function LicenceForm({ profile }) {
         </div>
       )}
 
+      {!canSubmit && profile.hasLicenceFront && profile.hasLicenceBack && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3.5 py-2.5 text-xs text-emerald-900">
+          Licence uploaded.{' '}
+          {profile.verificationStatus === 'Pending Review' && 'It is waiting for admin review.'}
+          {profile.verificationStatus === 'Verified' && 'It has been verified by the admin.'}
+          {profile.verificationStatus === 'Rejected' && 'The admin has rejected it.'}
+          {' '}You can send it again only if the admin asks for a resubmission.
+        </div>
+      )}
+
       <form
         onSubmit={handleSubmit}
         className="rounded-xl border border-border-warm bg-surface p-5 space-y-5"
@@ -74,6 +86,7 @@ function LicenceForm({ profile }) {
               onChange={(e) => setLicenceNumber(e.target.value)}
               className={inputClassName}
               placeholder="e.g. DL-9042-8812"
+              readOnly={!canSubmit}
               required
             />
           </FormField>
@@ -84,6 +97,7 @@ function LicenceForm({ profile }) {
               value={licenceExpiry}
               onChange={(e) => setLicenceExpiry(e.target.value)}
               className={inputClassName}
+              readOnly={!canSubmit}
               required
             />
           </FormField>
@@ -94,11 +108,13 @@ function LicenceForm({ profile }) {
             label="Front of licence"
             previewUrl={profile.licenceFrontUrl}
             onSelect={setFront}
+            readOnly={!canSubmit}
           />
           <ImageUpload
             label="Back of licence"
             previewUrl={profile.licenceBackUrl}
             onSelect={setBack}
+            readOnly={!canSubmit}
           />
         </div>
 
@@ -107,9 +123,11 @@ function LicenceForm({ profile }) {
             <span>Current status:</span>
             <DriverVerificationStatus status={profile.verificationStatus} />
           </div>
-          <Button type="submit" variant="primary" loading={saving}>
-            Submit for Review
-          </Button>
+          {canSubmit && (
+            <Button type="submit" variant="primary" loading={saving}>
+              Submit for Review
+            </Button>
+          )}
         </div>
       </form>
     </PageTransition>
